@@ -4,7 +4,7 @@
   "private": true,
   "description": "Roguelite de disparos con vista cenital y ambientación cyberpunk, para navegador.",
   "author": "Joel Mendoza Acosta",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -13,10 +13,12 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "format": "prettier --write src tests \"*.{ts,js,json}\" .github index.html",
+    "format:check": "prettier --check src tests \"*.{ts,js,json}\" .github index.html",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "build": "vite build",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build"
   },
   "dependencies": {
     "phaser": "^4.3.0"

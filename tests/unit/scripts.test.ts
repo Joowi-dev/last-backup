@@ -18,9 +18,9 @@ describe('scripts de npm', () => {
     }
   });
 
-  it('check ejecuta typecheck, lint, test y build', () => {
+  it('check ejecuta typecheck, lint, format:check, test y build', () => {
     expect(pkg.scripts.check).toBe(
-      'npm run typecheck && npm run lint && npm run test && npm run build',
+      'npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build',
     );
   });
 });
