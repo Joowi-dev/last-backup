@@ -13,7 +13,7 @@ Reglas:
 
 | ✓ | ID | Tarea | Depende de | Archivos |
 |---|---|---|---|---|
-| [ ] | T0.1 | Scaffold Vite + TypeScript estricto + Phaser 4. ESLint, Prettier, Vitest, Playwright. Los scripts de `package.json` del README. `"author": "Joel Mendoza Acosta"` en `package.json`. Workflow de GitHub Actions que ejecute `npm run check` y `npm run test:e2e` en cada PR | — | raíz, `.github/` |
+| [x] | T0.1 | Scaffold Vite + TypeScript estricto + Phaser 4. ESLint, Prettier, Vitest, Playwright. Los scripts de `package.json` del README. `"author": "Joel Mendoza Acosta"` en `package.json`. Workflow de GitHub Actions que ejecute `npm run check` y `npm run test:e2e` en cada PR | — | raíz, `.github/` |
 | [ ] | T0.2 | RNG con semilla (`src/core/rng.ts`) + parámetros de depuración `?debug=1`, `?seed=`, `?room=` + escenas vacías: Boot, Preload, Title, Run, Hud | T0.1 | `src/core/`, `src/scenes/` |
 | [ ] | T0.3 | Deploy automático de `main` a GitHub Pages con `actions/deploy-pages` (sin rama `gh-pages` ni commits automáticos) | T0.1 | `.github/`, `vite.config.ts` |
 
