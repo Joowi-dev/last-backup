@@ -158,7 +158,7 @@ Cada implante ocupa una **ranura**: Ojos, Brazos, Piernas, Sistema nervioso, Pie
 
 ## 7. Estilo visual y audio
 
-- Pixel art cenital. Resolución base `PENDIENTE` (propuesta: 640×360 escalado entero a 1280×720 / 1920×1080). **Tamaño de tile `PENDIENTE` hasta elegir los assets** (16 o 32 px).
+- Pixel art cenital. Resolución base **640×360**, escalada solo en múltiplos enteros (×2 = 1280×720, ×3 = 1920×1080); si la ventana no llega a un múltiplo, se rellena con bandas. **Tamaño de tile `PENDIENTE` hasta elegir los assets** (16 o 32 px).
 - Paleta: fondos azul noche / morado oscuro; acentos magenta y cian; amarillo para avisos de peligro.
 - Efectos: brillo neón con los filtros de Phaser 4, sacudida de cámara, hit-stop corto (2–3 frames), destellos al recibir daño, partículas de chispas. Todo el "juice" es desactivable en Opciones (accesibilidad).
 - Audio: synthwave / darksynth. Efectos de sonido para disparo, impacto, dash, hackeo y aviso de calor alto.
@@ -193,7 +193,7 @@ Multijugador, historia ramificada, editor de niveles, controles táctiles, Andro
 | ID | Decisión | Se decide en |
 |---|---|---|
 | D1 | Título definitivo | Antes de la v1 |
-| D2 | Tamaño de tile y resolución base | Al elegir los assets |
+| D2 | Tamaño de tile (resolución base cerrada: 640×360) | Al elegir los assets |
 | D3 | Valores de integridad, calor y daño | Tras jugar el prototipo |
 | D4 | ¿Se interrumpe el hackeo al recibir daño? | Prototipo |
 | D5 | Narrativa del Hub (personajes, diálogos) | Post-MVP |

@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
 
+// Resolución base del juego (GDD §7). Se escala en múltiplos enteros para que el pixel art no se deforme.
+const GAME_WIDTH = 640;
+const GAME_HEIGHT = 360;
+
 // Escena provisional: solo comprueba que Phaser 4 arranca. Las escenas reales llegan en T0.2.
 class BootCheckScene extends Phaser.Scene {
   constructor() {
@@ -15,25 +19,25 @@ class BootCheckScene extends Phaser.Scene {
     const cy = height / 2;
 
     const frame = this.add.graphics();
-    frame.lineStyle(4, 0x00e5ff, 1);
-    frame.strokeRect(cx - 260, cy - 90, 520, 180);
-    frame.lineStyle(2, 0xff2bd6, 1);
-    frame.strokeRect(cx - 244, cy - 74, 488, 148);
+    frame.lineStyle(2, 0x00e5ff, 1);
+    frame.strokeRect(cx - 150, cy - 50, 300, 100);
+    frame.lineStyle(1, 0xff2bd6, 1);
+    frame.strokeRect(cx - 142, cy - 42, 284, 84);
 
     this.add
-      .text(cx, cy - 12, 'LAST BACKUP', {
+      .text(cx, cy - 8, 'LAST BACKUP', {
         fontFamily: 'monospace',
-        fontSize: '56px',
+        fontSize: '32px',
         color: '#ff2bd6',
         stroke: '#00e5ff',
-        strokeThickness: 2,
+        strokeThickness: 1,
       })
       .setOrigin(0.5);
 
     this.add
-      .text(cx, cy + 44, `Phaser ${Phaser.VERSION}`, {
+      .text(cx, cy + 24, `Phaser ${Phaser.VERSION}`, {
         fontFamily: 'monospace',
-        fontSize: '18px',
+        fontSize: '10px',
         color: '#00e5ff',
       })
       .setOrigin(0.5);
@@ -44,12 +48,15 @@ new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   backgroundColor: '#07061a',
+  pixelArt: true,
   scale: {
-    // Tamaño provisional (el de Phaser por defecto) hasta cerrar D2 en el GDD.
-    width: 1024,
-    height: 768,
+    width: GAME_WIDTH,
+    height: GAME_HEIGHT,
+    // FIT con snap y min a la resolución base: escala solo en pasos enteros (x2 = 1280x720, x3 = 1920x1080).
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
+    snap: { width: GAME_WIDTH, height: GAME_HEIGHT },
+    min: { width: GAME_WIDTH, height: GAME_HEIGHT },
   },
   scene: [BootCheckScene],
 });
