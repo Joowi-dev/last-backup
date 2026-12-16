@@ -32,6 +32,11 @@ Para publicarlo en un servidor web, `npm run build` deja el juego compilado en `
 | M / N | Silenciar todo / la música |
 | P | Pantalla completa |
 
+## Documentación
+- [Diseño del juego](docs/GDD.md)
+- [Mejoras pendientes](docs/ROADMAP.md)
+- [Créditos y licencias](docs/CREDITS.md)
+
 ## Créditos
 - Música: ansimuz y Tsorthan Grove (CC0, [OpenGameArt](https://opengameart.org)).
 - Algunas piezas de los escenarios: [Kenney](https://kenney.nl) (CC0).
