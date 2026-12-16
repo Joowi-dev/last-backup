@@ -15,6 +15,8 @@ export interface RelicDef {
   modifiers: readonly Modifier[];
   /** Integridad máxima que suma (o resta) al cogerlo. */
   maxIntegrity?: number;
+  /** Integridad máxima que devuelve cada contrato de integridad, firmado antes o después. */
+  contractRefund?: number;
   /** Solo le sale a este personaje (premio de sus misiones). */
   hero?: HeroId;
   /** Solo sale si se lleva este implante, porque mejora su habilidad. */
@@ -514,6 +516,25 @@ export const RELICS = {
     [add('overclockBonus', 0.2)],
     'blood',
   ),
+  // Compensan la integridad máxima que quitan los contratos. Valores [PROV].
+  armor_plate: def('Placa de blindaje', '+1 de integridad máxima, ya reparada', [], 'junk', 1),
+  spare_heart: def(
+    'Corazón de repuesto',
+    '+2 de integridad máxima, ya reparada, pero te mueves un 8 % más despacio',
+    [mul('moveSpeed', 0.92)],
+    'blood',
+    2,
+  ),
+  halcyon_policy: {
+    ...def(
+      'Póliza de Halcyon',
+      '+1 de integridad máxima, y cada contrato de integridad (también los ya firmados) cuesta 1 menos',
+      [],
+      undefined,
+      1,
+    ),
+    contractRefund: 1,
+  },
 } satisfies Record<string, RelicDef>;
 
 /** Cada premio de misión es de su personaje. */

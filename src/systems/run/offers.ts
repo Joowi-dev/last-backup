@@ -1,6 +1,6 @@
 // Qué se ofrece en cada sala: recompensas, tienda, clínica, terminal y descanso.
 import { decimal } from '../../core/format';
-import { CONTRACT, FOUND_WEAPONS, RUN, WEAPONS, type WeaponId } from '../../data/balance';
+import { CONTRACT, FOUND_WEAPONS, PLAYER, RUN, WEAPONS, type WeaponId } from '../../data/balance';
 import { IMPLANT_IDS, IMPLANTS, MAX_LEVEL, SLOT_NAMES, type ImplantId } from '../../data/implants';
 import { SYNERGIES } from '../../data/synergies';
 import { pet, PET_IDS, PET_LIMITS, type PetId } from '../../data/pets';
@@ -58,6 +58,8 @@ export const OFFER_WEIGHTS = {
   family: 1.8,
   /** Cada vez que un implante ya se ha ofrecido en la partida, pesa esto menos (1 / (1 + n·x)). */
   seen: 0.9,
+  /** Un objeto que sube la integridad máxima, si se ha perdido por debajo de la inicial. */
+  mend: 2,
 } as const;
 
 const ARMS = IMPLANT_IDS.filter((id) => IMPLANTS[id].slot === 'arms').length;
@@ -149,14 +151,18 @@ function rollContracts(
 /** Objetos que aún no se llevan; los de una familia empezada salen más. */
 export function rollRelics(rng: Rng, run: RunState, count: number): RelicId[] {
   const tags = new Set(run.relics.flatMap((id) => relic(id).tag ?? []));
+  // Tras perder integridad máxima (contratos, objetos malditos) salen más los que la devuelven.
+  const hurt = run.maxIntegrity < PLAYER.maxIntegrity + run.setup.reinforced;
   const pool = RELIC_IDS.filter((id) => {
     const { hero, needs } = relic(id);
     if (hero !== undefined && hero !== run.hero?.id) return false;
     if (needs !== undefined && !run.ownedImplants.includes(needs)) return false;
     return !run.relics.includes(id) && !run.setup.locked.has(id);
   }).map((id) => {
-    const { tag } = relic(id);
-    return { id, weight: tag !== undefined && tags.has(tag) ? OFFER_WEIGHTS.family : 1 };
+    const { tag, maxIntegrity = 0, contractRefund = 0 } = relic(id);
+    const family = tag !== undefined && tags.has(tag) ? OFFER_WEIGHTS.family : 1;
+    const mend = hurt && (maxIntegrity > 0 || contractRefund > 0) ? OFFER_WEIGHTS.mend : 1;
+    return { id, weight: family * mend };
   });
   const picked: RelicId[] = [];
   while (picked.length < count && pool.length > 0) {
@@ -178,12 +184,14 @@ export function rollPets(rng: Rng, run: RunState, count: number): PetId[] {
 
 /**
  * Lo que aparece además de la recompensa al despejar una sala: en las élite siempre hay un objeto
- * y en el resto a veces; en la segunda sala de cada nivel se elige mascota.
+ * y en el resto a veces; en la segunda sala de cada nivel se elige mascota. Las salas de armas
+ * solo ofrecen armas: ahí no sale nada de más.
  */
 export function bonusOffers(
   rng: Rng,
   run: RunState,
 ): { relics: PricedOffer[]; pets: PricedOffer[] } {
+  if (run.node.reward === 'weapon') return { relics: [], pets: [] };
   // En las salas con interferencias el objeto sale siempre (las élite tienen su propia elección).
   const sure = run.node.interference !== null;
   const chance = sure ? 1 : LOOT.relicChance + run.stats.luck * LOOT.relicLuck;
@@ -231,11 +239,21 @@ function debtOffer(run: RunState): PricedOffer[] {
 }
 
 function rollWeapon(rng: Rng, run: RunState, except?: WeaponId): WeaponId {
+  return rollWeapons(rng, run, 1, except === undefined ? [] : [except])[0] ?? 'smg';
+}
+
+/** Armas distintas entre sí y de la que se lleva. */
+export function rollWeapons(
+  rng: Rng,
+  run: RunState,
+  count: number,
+  except: readonly WeaponId[] = [],
+): WeaponId[] {
   const carried = run.weapons[1]?.id;
   const options = FOUND_WEAPONS.filter(
-    (id) => id !== carried && id !== except && !run.setup.locked.has(id),
+    (id) => id !== carried && !except.includes(id) && !run.setup.locked.has(id),
   );
-  return rng.pick(options);
+  return rng.shuffle(options).slice(0, count);
 }
 
 const free = (offer: Offer): PricedOffer => ({ offer, price: 0 });
@@ -247,7 +265,10 @@ export function rewardOffers(rng: Rng, run: RunState, reward: RewardKind): Price
         run.node.step === 0 ? starterArms(rng, run) : rollImplants(rng, run, 2 + run.setup.catalog)
       ).map((id) => free({ type: 'implant', id }));
     case 'weapon':
-      return [free({ type: 'weapon', id: rollWeapon(rng, run) })];
+      // Solo armas: la elección entera sale de su pool.
+      return rollWeapons(rng, run, REWARD_CHOICES + run.setup.catalog).map((id) =>
+        free({ type: 'weapon', id }),
+      );
     case 'heal':
       return [free({ type: 'heal', amount: RUN.rewardHeal })];
     case 'credits':
@@ -437,9 +458,12 @@ function describe(offer: Offer, run: RunState): { title: string; text: string } 
     }
     case 'contract': {
       const { name, text, upgrades, slot } = IMPLANTS[offer.id];
+      const lost = CONTRACT.integrity - run.contractRefund;
       const price =
         offer.cost === 'integrity'
-          ? `-${decimal(CONTRACT.integrity)} de integridad máxima`
+          ? lost > 0
+            ? `-${decimal(lost)} de integridad máxima`
+            : 'sin coste de integridad (Póliza)'
           : `+${CONTRACT.debt.toLocaleString('es-ES')} de deuda y pierdes la mitad de los fragmentos`;
       return {
         title: `${name} Nv${MAX_LEVEL}`,

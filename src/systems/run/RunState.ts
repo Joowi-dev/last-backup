@@ -83,6 +83,8 @@ export class RunState {
   /** Deuda saldada en esta partida, y la parte que ya se ha apuntado en el guardado. */
   debtPaid = 0;
   private debtClaimed = 0;
+  /** Contratos firmados a cambio de integridad máxima. */
+  integrityContracts = 0;
   /** El eco ya ha aparecido; el cobrador, por nivel. */
   echoSeen = false;
   readonly collected = new Set<number>();
@@ -256,10 +258,19 @@ export class RunState {
     this.updateStats();
   }
 
+  /** Integridad máxima que los objetos devuelven por cada contrato de integridad. */
+  get contractRefund(): number {
+    const refund = this.relics.reduce((sum, id) => sum + (relic(id).contractRefund ?? 0), 0);
+    return Math.min(CONTRACT.integrity, refund);
+  }
+
   addRelic(id: RelicId): void {
     if (this.relics.includes(id)) return;
+    const refund = this.contractRefund;
     this.relics.push(id);
-    const bonus = relic(id).maxIntegrity ?? 0;
+    // Lo que devuelve por los contratos ya firmados se suma al momento.
+    const returned = (this.contractRefund - refund) * this.integrityContracts;
+    const bonus = (relic(id).maxIntegrity ?? 0) + returned;
     this.maxIntegrity = Math.max(1, this.maxIntegrity + bonus);
     if (bonus > 0) this.integrity += bonus;
     this.integrity = Math.min(this.integrity, this.maxIntegrity);
@@ -312,7 +323,7 @@ export class RunState {
     if (
       offer.type === 'contract' &&
       offer.cost === 'integrity' &&
-      this.maxIntegrity - CONTRACT.integrity < CONTRACT.minIntegrity
+      this.maxIntegrity - (CONTRACT.integrity - this.contractRefund) < CONTRACT.minIntegrity
     ) {
       return 'No puedes perder más integridad máxima';
     }
@@ -356,7 +367,8 @@ export class RunState {
         break;
       case 'contract':
         if (offer.cost === 'integrity') {
-          this.maxIntegrity -= CONTRACT.integrity;
+          this.integrityContracts++;
+          this.maxIntegrity -= CONTRACT.integrity - this.contractRefund;
           this.integrity = Math.min(this.integrity, this.maxIntegrity);
         } else this.debt += CONTRACT.debt;
         while (this.levelOf(offer.id) < MAX_LEVEL) this.equip(offer.id);

@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH, Palette, SceneKey } from '../core/constants';
 import { Rng } from '../core/rng';
 import { ENEMIES, HEAT, WEAPONS, type EnemyKind } from '../data/balance';
 import { MAX_LEVEL } from '../data/implants';
+import { heroById } from '../data/heroes';
 import { INTERFERENCES, type InterferenceDef } from '../data/interferences';
 import type { BossArtKind } from '../data/sprites';
 import { TAG_IDS, tagCount, TRANSFORM_AT, TRANSFORMATIONS } from '../data/relics';
@@ -269,7 +270,8 @@ export class HudScene extends Phaser.Scene {
     const boss = world.boss ?? world.miniboss;
     this.bossText.setVisible(boss !== undefined);
     if (boss !== undefined) {
-      const name = ENEMIES[boss.kind].name;
+      const name =
+        boss.echo === null ? ENEMIES[boss.kind].name : `Eco de ${heroById(boss.echo).name}`;
       paint(this.bossText, boss.miniboss ? '#c05cff' : '#ff5d73');
       this.bossText.setText(boss.miniboss ? `MINIJEFE · ${name.toUpperCase()}` : name);
       g.fillStyle(0x07061a, 0.8).fillRect(this.w / 2 - 141, 48, 282, 8);

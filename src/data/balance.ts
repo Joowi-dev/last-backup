@@ -1417,6 +1417,23 @@ export const CONTRACT = {
   clinicChance: 0.4,
 } as const;
 
+/**
+ * El eco de la partida anterior: minijefe con la build con la que moriste. [PROV]
+ * Vida = base del cuerpo × (`hp` + `hpPerPiece` por implante u objeto que llevaba), hasta `maxHp`.
+ * Dispara una bala más por cada `piecesPerShot` piezas (y por cada objeto de calibre), hasta
+ * `maxVolley`, abiertas `spread` radianes entre sí. Al caer deja elegir entre hasta `choices`
+ * objetos suyos.
+ */
+export const ECHO = {
+  hp: 5,
+  hpPerPiece: 0.5,
+  maxHp: 12,
+  piecesPerShot: 4,
+  maxVolley: 3,
+  spread: 0.22,
+  choices: 2,
+} as const;
+
 // Sensaciones. Todo [PROV]. `shake` es la fracción del tamaño de la cámara.
 export const FX = {
   cameraLerp: 0.12,

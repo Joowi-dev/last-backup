@@ -20,7 +20,7 @@ Estados: **Idea** (sin decidir), **Decidido** (se hará), **En curso**, **Hecho*
 |---|---|---|
 | Idea | Medir el equilibrio tras doblar el daño enemigo y reiniciar desde el muelle al morir | El jugador automático (`BALANCE=1`) detecta extremos, no la dificultad real; no mide a Cromo |
 | Idea | Que la deuda haga algo más que traer cobradores | Decisión D8 del GDD |
-| Idea | Revisar el peso de objetos y armas con 105 objetos y 26 armas en el pool | Que no se diluyan las sinergias |
+| Idea | Revisar el peso de objetos y armas con 108 objetos y 26 armas en el pool | Que no se diluyan las sinergias |
 | Idea | Más interferencias y variantes de enemigos | Datos en `interferences.ts` y `variants.ts` |
 
 ### Arte e interfaz

@@ -80,6 +80,8 @@ export interface Enemy {
   miniboss: boolean;
   /** Eco de un personaje: se pinta con su cuerpo. */
   echo: HeroId | null;
+  /** Balas que echa en cada disparo (el eco, según su build). */
+  volley: number;
 }
 
 /** Efectos que la bala lleva consigo desde que sale, aunque luego se cambie de arma. */

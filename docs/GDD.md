@@ -128,8 +128,9 @@ Se eligen en un menú antes de la partida (historia, pasiva y retrato). Cada uno
 - **Contratos:** un implante que cambia la forma de jugar, ya a nivel 3, a cambio de integridad máxima o de deuda y fragmentos. Salen en el terminal y a veces en la clínica.
 
 ### 6.7 Objetos, mascotas, sinergias y transformaciones
-- **Objetos** (105, `src/data/relics.ts`): pasivos que se acumulan sin ocupar ranura. Tras una élite o una sala con interferencia siempre sale uno; tras otras salas, a veces. El mercado vende dos.
-- **Recompensa al despejar una sala:** una sola elección de 2 opciones (3 con el Catálogo ampliado). En las élite, dos elecciones: implantes (2, o 3 con el Catálogo) y objetos (2). El objeto o la mascota que salgan de más ocupan una de esas plazas. La primera sala de cada nivel ofrece solo brazos.
+- **Objetos** (108, `src/data/relics.ts`): pasivos que se acumulan sin ocupar ranura. Tras una élite o una sala con interferencia siempre sale uno; tras otras salas, a veces. El mercado vende dos.
+- **Objetos de integridad** (provisionales): Placa de blindaje (+1 de integridad máxima), Corazón de repuesto (+2, pero -8 % de velocidad) y Póliza de Halcyon (+1, y cada contrato de integridad, también los ya firmados, cuesta 1 menos). Con la integridad máxima por debajo de la inicial salen el doble.
+- **Recompensa al despejar una sala:** una sola elección de 2 opciones (3 con el Catálogo ampliado). En las élite, dos elecciones: implantes (2, o 3 con el Catálogo) y objetos (2). El objeto o la mascota que salgan de más ocupan una de esas plazas. Las salas de armas no mezclan: ofrecen solo armas (2, o 3 con el Catálogo), sin objeto ni mascota de más. La primera sala de cada nivel ofrece solo brazos.
 - **Mascotas** (9, `src/data/pets.ts`): hasta seis a la vez. En la segunda sala de cada nivel se elige una; el mercado vende otra.
 - **Sinergias** (30, `src/data/synergies.ts`): dos piezas concretas a la vez dan un efecto propio. La oferta avisa si completa una y esas piezas salen más.
 - **Transformaciones** (7): tres objetos de la misma familia (o tres mascotas) transforman al personaje, con un accesorio visible sobre el sprite: Arsenal andante, Laboratorio ambulante, Cuerpo eléctrico, Rey de la chatarra, Carnicería, Fantasma de carretera y Jefe de la manada.
@@ -144,7 +145,7 @@ Todo ataque peligroso se **telegrafía** al menos 0,5 s antes (destello, línea 
 | Edificio | Guardia corporativo, Dron vigía, Torreta, Sabueso mecánico, Ejecutor, Dinamitero | Pesado |
 
 - **Variantes:** blindado (escudo), explosivo (carga al morir) y veloz. Cada vez más frecuentes, hasta el 45 %.
-- **Ecos:** si mueres con implantes u objetos, tu cuerpo vuelve como enemigo en ese nivel; al vencerlo recuperas una pieza.
+- **Ecos:** si mueres con implantes u objetos, tu cuerpo vuelve como minijefe en ese nivel, con barra propia. Su build lo hace más fuerte: más vida por cada pieza que llevaba y más balas por disparo con muchas piezas u objetos de calibre (`ECHO` en `balance.ts`, provisional). Al vencerlo eliges uno de entre dos objetos de esa partida; si no queda ninguno que sirva, suelta uno de sus implantes.
 - **Cobradores:** con 50.000 o más de deuda aparece uno por nivel (§6.11).
 
 ### 6.9 Niveles y jefes

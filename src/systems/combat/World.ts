@@ -1,7 +1,5 @@
 // Simulación de una sala: jugador, enemigos, balas, hackeo y recompensas. No importa Phaser:
 // la escena le pasa la entrada y el delta, y pinta el estado resultante.
-import { relic } from '../../data/relics';
-import { MAX_LEVEL } from '../../data/implants';
 import type { Offer } from '../run/RunState';
 import { PET_LIMITS } from '../../data/pets';
 import { createPets, updatePets, type PetBody } from './pets';
@@ -22,6 +20,7 @@ import {
   ALLY_SHOT_DAMAGE,
   TACTICS,
   ELITE,
+  ECHO,
   ENEMIES,
   HACK,
   HAZARDS,
@@ -73,6 +72,7 @@ import {
   roomOffers,
   type PricedOffer,
 } from '../run/offers';
+import { echoKit, echoLoot } from '../run/echo';
 import type { RunState } from '../run/RunState';
 import type {
   Hazard,
@@ -133,7 +133,6 @@ const CHAIN_RANGE = 110;
 /** Quién cobra la deuda y con qué cuerpo pelea tu eco, en cada nivel. [PROV] */
 const COLLECTORS: readonly EnemyKind[] = ['brute', 'exo', 'heavy'];
 const ECHO_BODIES: readonly EnemyKind[] = ['smuggler', 'officer', 'guard'];
-const ECHO_HP = 6;
 const BLAST_RADIUS = 36;
 /** Transformaciones y objetos que actúan solos. [PROV] */
 const PERK = {
@@ -1476,31 +1475,39 @@ export class World {
     if (echo === null || run.echoSeen) return;
     if (node.sector !== echo.sector || node.local < echo.local) return;
     run.echoSeen = true;
+    // Minijefe con la build con la que moriste: más vida y más balas cuanto más llevabas.
+    const kit = echoKit(echo);
     const enemy = this.spawn(ECHO_BODIES[node.sector] ?? 'guard', far[1] ?? this.room.player);
     enemy.echo = echo.hero;
-    enemy.hp = enemy.maxHp = enemy.maxHp * ECHO_HP;
+    enemy.miniboss = true;
+    enemy.volley = kit.volley;
+    enemy.hp = enemy.maxHp = enemy.maxHp * kit.hp;
     this.events.push({ type: 'notice', text: 'TU ECO TE ESPERA', danger: true });
   }
 
-  /** Lo que suelta el eco: uno de sus implantes o, si no queda ninguno que sirva, un objeto. */
+  /**
+   * Lo que suelta el eco: una elección entre objetos de esa partida o, si no queda ninguno que
+   * sirva, uno de sus implantes.
+   */
   private dropEcho(at: Point): void {
     const { run } = this;
     const echo = run.setup.echo;
     if (echo === null) return;
-    const implants = echo.implants.filter((id) => run.levelOf(id) < MAX_LEVEL);
-    const relics = echo.relics.filter((id) => {
-      const { hero } = relic(id);
-      return !run.relics.includes(id) && (hero === undefined || hero === run.hero?.id);
+    const loot = echoLoot(echo, run);
+    const offers: Offer[] =
+      loot.type === 'relic'
+        ? this.relicRng
+            .shuffle(loot.ids)
+            .slice(0, ECHO.choices)
+            .map((id) => ({ type: 'relic', id }))
+        : loot.ids.length > 0
+          ? [{ type: 'implant', id: this.relicRng.pick(loot.ids) }]
+          : [];
+    const gap = 40;
+    offers.forEach((offer, i) => {
+      const x = at.x + (i - (offers.length - 1) / 2) * gap;
+      this.pedestals.push({ ...this.openSpot(x, at.y, true), offer, price: 0, group: 'echo' });
     });
-    const offer: Offer | null =
-      implants.length > 0
-        ? { type: 'implant', id: this.relicRng.pick(implants) }
-        : relics.length > 0
-          ? { type: 'relic', id: this.relicRng.pick(relics) }
-          : null;
-    if (offer !== null) {
-      this.pedestals.push({ ...this.openSpot(at.x, at.y, true), offer, price: 0, group: null });
-    }
     this.events.push({ type: 'echoDown' });
   }
 
@@ -1588,6 +1595,7 @@ export class World {
       collector: false,
       miniboss: leader,
       echo: null,
+      volley: 1,
     };
     const { welcome } = this.run.stats;
     if (welcome > 0 && !escort) enemy.hp = enemy.maxHp = Math.max(1, enemy.hp - welcome);
@@ -1697,6 +1705,17 @@ export class World {
     enemy: Enemy,
     angle: number,
     options: { speed?: number; hook?: boolean; lifeMs?: number | undefined } = {},
+  ): void {
+    // Con varias balas por disparo (el eco) salen en abanico.
+    for (let i = 0; i < enemy.volley; i++) {
+      this.enemyBullet(enemy, angle + (i - (enemy.volley - 1) / 2) * ECHO.spread, options);
+    }
+  }
+
+  private enemyBullet(
+    enemy: Enemy,
+    angle: number,
+    options: { speed?: number; hook?: boolean; lifeMs?: number | undefined },
   ): void {
     const def = ENEMIES[enemy.kind];
     const friendly = enemy.allyMs > 0;
