@@ -185,15 +185,19 @@ export function rollPets(rng: Rng, run: RunState, count: number): PetId[] {
 /**
  * Lo que aparece además de la recompensa al despejar una sala: en las élite siempre hay un objeto
  * y en el resto a veces; en la segunda sala de cada nivel se elige mascota. Las salas de armas
- * solo ofrecen armas: ahí no sale nada de más.
+ * solo ofrecen armas: ahí no sale nada de más, salvo el objeto seguro de las que tienen
+ * interferencia.
  */
 export function bonusOffers(
   rng: Rng,
   run: RunState,
 ): { relics: PricedOffer[]; pets: PricedOffer[] } {
-  if (run.node.reward === 'weapon') return { relics: [], pets: [] };
   // En las salas con interferencias el objeto sale siempre (las élite tienen su propia elección).
   const sure = run.node.interference !== null;
+  if (run.node.reward === 'weapon') {
+    const relics = sure ? rollRelics(rng, run, 1).map((id) => free({ type: 'relic', id })) : [];
+    return { relics, pets: [] };
+  }
   const chance = sure ? 1 : LOOT.relicChance + run.stats.luck * LOOT.relicLuck;
   return {
     relics: rng.chance(chance)
