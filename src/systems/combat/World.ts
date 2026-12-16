@@ -977,11 +977,20 @@ export class World {
 
   // --- Calor y RAM -----------------------------------------------------------------------------
 
+  /** Milisegundos que faltan para poder volver a purgar. */
+  get ventCooldownMs(): number {
+    return this.ventMs;
+  }
+
   /** Purga: cambia todo el calor por una onda que daña y borra balas. */
   private vent(): void {
     const { run, player } = this;
     const heat = run.heat.value;
-    if (run.heat.locked || this.ventMs > 0) return;
+    if (this.ventMs > 0) return;
+    if (run.heat.locked) {
+      this.events.push({ type: 'denied', text: 'SOBRECALENTADO' });
+      return;
+    }
     if (heat < VENT.minHeat) {
       this.events.push({ type: 'denied', text: `PURGA: FALTA CALOR (${VENT.minHeat})` });
       return;
