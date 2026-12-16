@@ -12,7 +12,9 @@ export type AbilityId =
   | 'pulse'
   | 'frenzy'
   | 'camo'
-  | 'overcharge';
+  | 'overcharge'
+  | 'vent'
+  | 'discharge';
 
 /** Ranuras con tecla propia. */
 export const ABILITY_SLOTS = ['arms', 'nerves', 'skin'] as const;
@@ -36,6 +38,9 @@ export const ABILITIES: Record<AbilityId, { heat: number; cooldownMs: number }> 
   rail: { heat: 24, cooldownMs: 2400 },
   pulse: { heat: 22, cooldownMs: 9000 },
   overcharge: { heat: 25, cooldownMs: 11000 },
+  // Sin coste de calor: la purga lo gasta todo y la descarga paga con RAM.
+  vent: { heat: 0, cooldownMs: 3000 },
+  discharge: { heat: 0, cooldownMs: 600 },
 };
 
 export const RAIL = { length: 320, width: 12, damage: 14, knockback: 140 } as const;

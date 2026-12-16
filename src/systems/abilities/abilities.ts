@@ -92,6 +92,11 @@ export function useAbility(world: World, slot: AbilitySlot, aimX: number, aimY: 
     world.events.push({ type: 'denied', text: 'SOBRECALENTADO' });
     return;
   }
+  const block = BLOCKS[id]?.(world) ?? null;
+  if (block !== null) {
+    world.events.push({ type: 'denied', text: block });
+    return;
+  }
   const total = cooldownOf(run, slot);
   // Sin recarga (cámara lenta) no se gasta carga.
   if (total > 0) {
@@ -104,7 +109,22 @@ export function useAbility(world: World, slot: AbilitySlot, aimX: number, aimY: 
   CASTS[id](world, aimX, aimY);
 }
 
+/** Condiciones propias de algunas habilidades: devuelven el aviso si no se puede lanzar. */
+const BLOCKS: Partial<Record<AbilityId, (world: World) => string | null>> = {
+  vent: (world) => world.ventBlock(),
+  discharge: (world) => world.dischargeBlock(),
+};
+
 const CASTS: Record<AbilityId, (world: World, aimX: number, aimY: number) => void> = {
+  vent(world) {
+    world.vent(scaleOf(world.run, 'skin', 'damage'));
+  },
+
+  discharge(world) {
+    const { run } = world;
+    world.discharge(scaleOf(run, 'nerves', 'duration'), scaleOf(run, 'nerves', 'damage'));
+  },
+
   slow({ player, events, run }) {
     player.slowMs = IMPLANT_VALUES.slowMs * scaleOf(run, 'nerves', 'duration');
     events.push({ type: 'slow' });

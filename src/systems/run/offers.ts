@@ -150,8 +150,9 @@ function rollContracts(
 export function rollRelics(rng: Rng, run: RunState, count: number): RelicId[] {
   const tags = new Set(run.relics.flatMap((id) => relic(id).tag ?? []));
   const pool = RELIC_IDS.filter((id) => {
-    const { hero } = relic(id);
+    const { hero, needs } = relic(id);
     if (hero !== undefined && hero !== run.hero?.id) return false;
+    if (needs !== undefined && !run.ownedImplants.includes(needs)) return false;
     return !run.relics.includes(id) && !run.setup.locked.has(id);
   }).map((id) => {
     const { tag } = relic(id);

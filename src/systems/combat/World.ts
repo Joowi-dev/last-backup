@@ -156,7 +156,6 @@ export class World {
   readonly pedestals: Pedestal[] = [];
   readonly puddles: { x: number; y: number; ms: number }[] = [];
   private shots = 0;
-  private ventMs = 0;
   private arcMs = 0;
   private novaMs = 0;
   private puddleMs = 0;
@@ -376,8 +375,6 @@ export class World {
         ...input,
         dash: false,
         hack: false,
-        vent: false,
-        discharge: false,
         arms: false,
         nerves: false,
         skin: false,
@@ -401,13 +398,10 @@ export class World {
     const worldDt = player.slowMs > 0 ? dt * IMPLANT_VALUES.slowFactor : dt;
 
     run.heat.shift = run.stats.overclockShift;
-    this.ventMs = Math.max(0, this.ventMs - dt);
     run.heat.update(dt, run.stats.dissipationMultiplier * (this.rule?.dissipation ?? 1));
     run.ram.update(dt / run.stats.ramRecharge, run.stats.ram);
     this.updatePlayer(dt, input);
     if (this.finished === null) this.updateHack(dt, input);
-    if (this.finished === null && input.vent === true) this.vent();
-    if (this.finished === null && input.discharge === true) this.discharge();
     if (this.finished !== null) return;
 
     this.updateVisibility(dt);
@@ -977,52 +971,35 @@ export class World {
 
   // --- Calor y RAM -----------------------------------------------------------------------------
 
-  /** Milisegundos que faltan para poder volver a purgar. */
-  get ventCooldownMs(): number {
-    return this.ventMs;
+  /** Por qué no se puede purgar ahora, o `null` si se puede. */
+  ventBlock(): string | null {
+    return this.run.heat.value < VENT.minHeat ? `PURGA: FALTA CALOR (${VENT.minHeat})` : null;
   }
 
-  /** Purga: cambia todo el calor por una onda que daña y borra balas. */
-  private vent(): void {
+  /** Purga (Válvula de purga): cambia todo el calor por una onda que daña y borra balas. */
+  vent(power: number): void {
     const { run, player } = this;
     const heat = run.heat.value;
-    if (this.ventMs > 0) return;
-    if (run.heat.locked) {
-      this.events.push({ type: 'denied', text: 'SOBRECALENTADO' });
-      return;
-    }
-    if (heat < VENT.minHeat) {
-      this.events.push({ type: 'denied', text: `PURGA: FALTA CALOR (${VENT.minHeat})` });
-      return;
-    }
-    this.ventMs = VENT.cooldownMs;
     run.heat.cool(heat);
     const radius = VENT.radius + heat * VENT.radiusPerHeat;
-    const damage = (heat / 10) * VENT.damagePer10Heat * run.stats.ventPower * run.fury;
+    const damage = (heat / 10) * VENT.damagePer10Heat * run.stats.ventPower * run.fury * power;
     this.eraseBullets(radius);
     this.explode(player.x, player.y, radius, damage, damage);
   }
 
-  /** Descarga: gasta RAM para borrar las balas cercanas y aturdir. */
-  private discharge(): void {
+  /** Por qué no se puede descargar ahora, o `null` si se puede. */
+  dischargeBlock(): string | null {
+    if (this.rule?.noHack) return 'SIN RED EN ESTA SALA';
+    if (this.player.frenzyMs > 0) return 'SIN HACKEO EN FRENESÍ';
+    return this.run.ram.charges < 1 ? 'SIN RAM' : null;
+  }
+
+  /** Descarga (Descargador de RAM): gasta RAM para borrar las balas cercanas y aturdir. */
+  discharge(stunScale: number, damageScale: number): void {
     const { run, player } = this;
-    if (this.rule?.noHack) {
-      this.events.push({ type: 'denied', text: 'SIN RED EN ESTA SALA' });
-      return;
-    }
-    if (run.heat.locked) {
-      this.events.push({ type: 'denied', text: 'SOBRECALENTADO' });
-      return;
-    }
-    if (this.player.frenzyMs > 0) {
-      this.events.push({ type: 'denied', text: 'SIN HACKEO EN FRENESÍ' });
-      return;
-    }
-    if (!run.ram.spend()) {
-      this.events.push({ type: 'denied', text: 'SIN RAM' });
-      return;
-    }
+    if (!run.ram.spend()) return;
     const { dischargeDamage, dischargeCool } = run.stats;
+    const damage = DISCHARGE.damage * damageScale + dischargeDamage;
     this.eraseBullets(DISCHARGE.radius);
     if (dischargeCool > 0) run.heat.cool(dischargeCool);
     this.events.push({
@@ -1038,8 +1015,9 @@ export class World {
       if (Math.hypot(enemy.x - player.x, enemy.y - player.y) > reach) continue;
       // Si se está recuperando de una embestida, aturdirlo le cerraría el punto débil.
       const open = ENEMIES[enemy.kind].exposed !== undefined && enemy.state === 'recover';
-      if (ENEMIES[enemy.kind].boss !== true && !open) this.stun(enemy, DISCHARGE.stunMs);
-      if (dischargeDamage > 0) this.damageEnemy(enemy, dischargeDamage, 0, 0, false);
+      if (ENEMIES[enemy.kind].boss !== true && !open)
+        this.stun(enemy, DISCHARGE.stunMs * stunScale);
+      if (damage > 0) this.damageEnemy(enemy, damage, 0, 0, false);
     }
   }
 

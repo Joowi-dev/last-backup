@@ -251,10 +251,6 @@ export interface WorldInput {
   fire: boolean;
   dash: boolean;
   hack: boolean;
-  /** Purgar el calor (V). */
-  vent?: boolean;
-  /** Descarga de RAM (X). */
-  discharge?: boolean;
   /** Teclas de habilidad: brazos, sistema nervioso y piel. */
   arms: boolean;
   nerves: boolean;

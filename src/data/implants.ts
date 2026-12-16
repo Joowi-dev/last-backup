@@ -385,7 +385,9 @@ export type ImplantId =
   | 'sprinters'
   | 'trigger'
   | 'caliber'
-  | 'overcharge';
+  | 'overcharge'
+  | 'purge_valve'
+  | 'ram_burst';
 
 export const IMPLANTS: Record<ImplantId, ImplantDef> = {
   optics: {
@@ -799,6 +801,26 @@ export const IMPLANTS: Record<ImplantId, ImplantDef> = {
     modifiers: [],
     active: 'overcharge',
     scaling: { duration: [1, 1.2, 1.4], cooldown: [1, 0.9, 0.8] },
+    signature: true,
+  },
+  purge_valve: {
+    name: 'Válvula de purga',
+    slot: 'skin',
+    text: 'R: suelta todo el calor en una onda que daña y borra balas (desde 40)',
+    upgrades: ['La onda pega un 30 % más', 'Pega un 60 % más y recarga antes'],
+    modifiers: [],
+    active: 'vent',
+    scaling: { damage: [1, 1.3, 1.6], cooldown: [1, 1, 0.75] },
+    signature: true,
+  },
+  ram_burst: {
+    name: 'Descargador de RAM',
+    slot: 'nerves',
+    text: 'F: gasta 1 de RAM, borra las balas cercanas y aturde',
+    upgrades: ['Aturde un 40 % más', 'Aturde un 80 % más y además hace daño'],
+    modifiers: [],
+    active: 'discharge',
+    scaling: { duration: [1, 1.4, 1.8], damage: [0, 0, 1] },
     signature: true,
   },
 };

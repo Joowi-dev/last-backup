@@ -52,7 +52,7 @@ export interface RunSceneData {
   room: string | null;
 }
 
-type ActionKey = 'dash' | 'hack' | 'arms' | 'nerves' | 'skin' | 'interact' | 'vent' | 'discharge';
+type ActionKey = 'dash' | 'hack' | 'arms' | 'nerves' | 'skin' | 'interact';
 
 /** Tajo, latigazo o puñetazo que se está pintando. */
 type Slash = Extract<WorldEvent, { type: 'slash' }> & { ms: number };
@@ -294,8 +294,6 @@ export class RunScene extends Phaser.Scene implements RunView {
     on('F', play('nerves'));
     on('R', play('skin'));
     on('E', play('interact'));
-    on('V', play('vent'));
-    on('X', play('discharge'));
     on('ONE', () => this.selectWeapon(0));
     on('TWO', () => this.selectWeapon(1));
     on('ESC', () => {
@@ -706,8 +704,6 @@ export class RunScene extends Phaser.Scene implements RunView {
           fire: this.fireArmed && pointer.leftButtonDown(),
           dash: this.pressed.has('dash'),
           hack: this.pressed.has('hack'),
-          vent: this.pressed.has('vent'),
-          discharge: this.pressed.has('discharge'),
           arms: this.pressed.has('arms'),
           nerves: this.pressed.has('nerves'),
           skin: this.pressed.has('skin'),

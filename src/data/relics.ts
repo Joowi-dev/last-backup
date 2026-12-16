@@ -1,7 +1,7 @@
 // Objetos acumulables: no ocupan ranura y se pueden llevar todos a la vez, a diferencia de los
 // implantes. No están en el GDD: nombres y números son provisionales.
 import type { HeroId } from './heroes';
-import type { Modifier } from './implants';
+import type { ImplantId, Modifier } from './implants';
 
 export type RelicTag = 'caliber' | 'chem' | 'wire' | 'junk' | 'blood' | 'motion';
 /** `pack` no sale de objetos: la activan tres mascotas. */
@@ -17,6 +17,8 @@ export interface RelicDef {
   maxIntegrity?: number;
   /** Solo le sale a este personaje (premio de sus misiones). */
   hero?: HeroId;
+  /** Solo sale si se lleva este implante, porque mejora su habilidad. */
+  needs?: ImplantId;
 }
 
 const add = (stat: Modifier['stat'], value: number): Modifier => ({ stat, op: 'add', value });
@@ -27,7 +29,8 @@ const def = (
   modifiers: readonly Modifier[],
   tag?: RelicTag,
   maxIntegrity?: number,
-): RelicDef => ({ name, text, modifiers, tag, maxIntegrity });
+  needs?: ImplantId,
+): RelicDef => ({ name, text, modifiers, tag, maxIntegrity, needs });
 
 export const RELICS = {
   big_slug: def(
@@ -434,9 +437,11 @@ export const RELICS = {
   ),
   exhaust: def(
     'Tobera de purga',
-    'La purga de calor (V) pega un 60 % más',
+    'La Válvula de purga pega un 60 % más',
     [mul('ventPower', 1.6)],
     'junk',
+    undefined,
+    'purge_valve',
   ),
   ice_core: def(
     'Núcleo frío',
@@ -465,15 +470,19 @@ export const RELICS = {
   ),
   emp_coil: def(
     'Bobina PEM',
-    'La descarga de RAM (X) además hace daño',
+    'El Descargador de RAM además hace daño',
     [add('dischargeDamage', 8)],
     'wire',
+    undefined,
+    'ram_burst',
   ),
   cryo_dump: def(
     'Volcado criogénico',
-    'La descarga de RAM (X) quita 40 de calor',
+    'El Descargador de RAM quita 40 de calor',
     [add('dischargeCool', 40)],
     'chem',
+    undefined,
+    'ram_burst',
   ),
   antenna: def(
     'Antena larga',

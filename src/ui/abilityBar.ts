@@ -3,7 +3,7 @@ import { ICON_RES } from '../data/sprites';
 import Phaser from 'phaser';
 import { decimal } from '../core/format';
 import { ABILITY_KEYS, ABILITY_SLOTS, type AbilityId } from '../data/abilities';
-import { PLAYER, VENT } from '../data/balance';
+import { PLAYER } from '../data/balance';
 import { MAX_LEVEL } from '../data/implants';
 import { abilityIn, chargesOf, cooldownOf } from '../systems/abilities/abilities';
 import type { World } from '../systems/combat/World';
@@ -11,7 +11,7 @@ import { Tex } from '../systems/fx/textures';
 import { label } from './widgets';
 
 /** Orden de abilities.png: debe coincidir con tools/sprites/flat.mjs. */
-const ABILITY_ICONS: readonly ('dash' | 'hack' | 'vent' | 'discharge' | AbilityId)[] = [
+const ABILITY_ICONS: readonly ('dash' | 'hack' | AbilityId)[] = [
   'dash',
   'hack',
   'blades',
@@ -30,10 +30,6 @@ const ABILITY_ICONS: readonly ('dash' | 'hack' | 'vent' | 'discharge' | AbilityI
 
 export const SLOT_SIZE = 30;
 const GAP = 6;
-/** Dash, hackeo, purga y descarga, más las ranuras de habilidad. */
-const SLOT_COUNT = 4 + ABILITY_SLOTS.length;
-/** Ancho total de la barra, para que el resto del HUD no la pise. */
-export const ABILITY_BAR_WIDTH = SLOT_COUNT * SLOT_SIZE + (SLOT_COUNT - 1) * GAP;
 
 interface SlotState {
   icon: (typeof ABILITY_ICONS)[number] | null;
@@ -82,7 +78,7 @@ export class AbilityBar {
   constructor(scene: Phaser.Scene) {
     this.graphics = scene.add.graphics();
     this.shade = scene.add.graphics().setDepth(2);
-    this.views = Array.from({ length: SLOT_COUNT }, () => ({
+    this.views = Array.from({ length: 2 + ABILITY_SLOTS.length }, () => ({
       icon: scene.add
         .image(0, 0, Tex.abilities)
         .setScale(1.5 / ICON_RES)
@@ -93,7 +89,7 @@ export class AbilityBar {
     }));
   }
 
-  /** Centrada abajo: dash, hackeo, purga, descarga y las tres ranuras con habilidad. */
+  /** Centrada abajo: dash, hackeo y las tres ranuras con habilidad. */
   draw(world: World, centerX: number, bottom: number): void {
     const states = this.states(world);
     const g = this.graphics.clear();
@@ -161,21 +157,6 @@ export class AbilityBar {
       level: 0,
       blocked: locked || player.frenzyMs > 0 || world.rule?.noHack === true,
     };
-    // Purga: la rueda se llena con el calor hasta el mínimo y luego marca la recarga.
-    const heat = run.heat.value;
-    const ventWait = world.ventCooldownMs;
-    const vent: SlotState = {
-      icon: 'vent',
-      key: 'V',
-      pending: ventWait > 0 ? ventWait / VENT.cooldownMs : Math.max(0, 1 - heat / VENT.minHeat),
-      seconds: ventWait / 1000,
-      charges: ventWait === 0 && heat >= VENT.minHeat ? 1 : 0,
-      maxCharges: 1,
-      level: 0,
-      blocked: locked,
-    };
-    // La descarga gasta la misma RAM que el hackeo y se bloquea en los mismos casos.
-    const discharge: SlotState = { ...hack, icon: 'discharge', key: 'X' };
     const slots = ABILITY_SLOTS.map((slot): SlotState => {
       const id = abilityIn(run, slot);
       const total = cooldownOf(run, slot);
@@ -188,9 +169,13 @@ export class AbilityBar {
         charges: id === null ? 0 : player.charges[slot],
         maxCharges: id === null ? 0 : chargesOf(run, slot),
         level: id === null ? 0 : Math.min(MAX_LEVEL, run.levels[slot] ?? 1),
-        blocked: locked,
+        // Purga y descarga tienen condiciones propias: calor mínimo y RAM.
+        blocked:
+          locked ||
+          (id === 'vent' && world.ventBlock() !== null) ||
+          (id === 'discharge' && world.dischargeBlock() !== null),
       };
     });
-    return [dash, hack, vent, discharge, ...slots];
+    return [dash, hack, ...slots];
   }
 }

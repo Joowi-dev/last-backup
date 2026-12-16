@@ -50,8 +50,6 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ['Ratón', 'Apuntar y disparar'],
   ['Espacio', 'Dash'],
   ['Q', 'Hackear lo que señalas'],
-  ['V', 'Purgar el calor en una onda'],
-  ['X', 'Descarga de RAM: borra balas'],
   ['Clic dcho', 'Habilidad de brazos'],
   ['F', 'Habilidad del s. nervioso'],
   ['R', 'Habilidad de piel'],

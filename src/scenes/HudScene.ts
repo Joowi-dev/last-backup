@@ -15,7 +15,7 @@ import { SECTOR_STEPS } from '../systems/rooms/runGenerator';
 import { describeOffer } from '../systems/run/offers';
 import type { RunState } from '../systems/run/RunState';
 import { uiZoom } from '../core/viewport';
-import { ABILITY_BAR_WIDTH, AbilityBar } from '../ui/abilityBar';
+import { AbilityBar } from '../ui/abilityBar';
 import { PausePanel, type PauseAction, type PauseView } from '../ui/pausePanel';
 import { onViewport, sharpenTexts } from '../ui/viewport';
 import { BossIntro } from '../ui/bossIntro';
@@ -286,9 +286,8 @@ export class HudScene extends Phaser.Scene {
   private drawImplants(g: Phaser.GameObjects.Graphics): void {
     const { run } = this.view;
     const worn = run.ownedImplants;
-    // Con muchos se solapan antes de llegar a la barra de habilidades (más el medio icono y un margen).
-    const room = this.w / 2 - ABILITY_BAR_WIDTH / 2 - 14 - 9 - 4;
-    const step = Math.min(19, Math.max(0, room) / Math.max(1, worn.length - 1));
+    // Con muchos se solapan antes de llegar a la barra de habilidades.
+    const step = Math.min(19, 200 / Math.max(1, worn.length - 1));
     worn.forEach((implant, i) => {
       const x = this.w - 14 - (worn.length - 1 - i) * step;
       const y = this.h - 15;

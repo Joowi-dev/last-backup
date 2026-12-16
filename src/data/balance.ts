@@ -63,17 +63,16 @@ export const HACK = {
 } as const;
 
 // Mecánicas de calor, RAM y hackeo para todos los personajes. Todo [PROV].
-/** V: suelta todo el calor en una onda; cuanto más calor, más grande y fuerte. */
+/** Válvula de purga: suelta todo el calor en una onda; cuanto más calor, más grande y fuerte. */
 export const VENT = {
   minHeat: 40,
   radius: 50,
   radiusPerHeat: 0.8,
   damagePer10Heat: 1.2,
-  cooldownMs: 3000,
 } as const;
 
-/** X: gasta 1 de RAM, borra las balas cercanas y aturde. */
-export const DISCHARGE = { radius: 110, stunMs: 900 } as const;
+/** Descargador de RAM: gasta 1 de RAM, borra las balas cercanas y aturde; a nivel 3 también daña. */
+export const DISCHARGE = { radius: 110, stunMs: 900, damage: 6 } as const;
 
 /** Quien ha sido hackeado queda expuesto un tiempo y recibe más daño. */
 export const EXPOSED = { ms: 4000, bonus: 0.4 } as const;
