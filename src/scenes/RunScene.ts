@@ -234,7 +234,7 @@ export class RunScene extends Phaser.Scene implements RunView {
     this.enterRoom();
     onViewport(this, () => this.fitCamera());
 
-    const hud: HudSceneData = { seed: data.seed, debug: this.debug, view: this };
+    const hud: HudSceneData = { seed: data.seed, view: this };
     this.scene.launch(SceneKey.Hud, hud);
 
     const onBlur = (): void => {

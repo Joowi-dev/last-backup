@@ -35,11 +35,9 @@ export interface RunView {
 
 export interface HudSceneData {
   seed: string;
-  debug: boolean;
   view: RunView;
 }
 
-const FPS_REFRESH_MS = 250;
 const NOTICE_MS = 1700;
 const HEAT_WIDTH = 104;
 /** Marco del retrato, a la izquierda de las barras. */
@@ -73,9 +71,6 @@ function hackHint(kind: EnemyKind | 'camera' | 'door', psychosis: boolean): stri
 /** HUD superpuesto a la partida (GDD §8) y menú de pausa. */
 export class HudScene extends Phaser.Scene {
   private view!: RunView;
-  private debugText: Phaser.GameObjects.Text | null = null;
-  private seed = '';
-  private sinceRefresh = 0;
   private noticeMs = 0;
   private hurtMs = 0;
   private glitch!: Rng;
@@ -109,15 +104,12 @@ export class HudScene extends Phaser.Scene {
 
   init(data: HudSceneData): void {
     this.view = data.view;
-    this.seed = data.seed;
-    this.debugText = null;
-    this.sinceRefresh = FPS_REFRESH_MS;
     this.noticeMs = 0;
     this.hurtMs = 0;
     this.glitch = new Rng(`${data.seed}/hud`);
   }
 
-  create(data: HudSceneData): void {
+  create(): void {
     this.g = this.add.graphics();
     this.icons = new IconPool(this);
     this.heatText = label(this, BARS_X + HEAT_WIDTH + 6, 17, '', { size: 9 });
@@ -154,9 +146,6 @@ export class HudScene extends Phaser.Scene {
     this.bossIntro = new BossIntro(this, 6);
     this.pausePanel = new PausePanel(this);
     this.cursor = this.add.graphics().setDepth(10);
-    if (data.debug) {
-      this.debugText = label(this, 4, 52, '', { size: 9, color: Palette.cyanCss });
-    }
 
     onViewport(this, () => this.layout());
     this.bindPause();
@@ -281,7 +270,6 @@ export class HudScene extends Phaser.Scene {
     this.drawPrompt();
     this.drawOverlay();
     this.drawCursor();
-    this.refreshDebug(delta);
   }
 
   /** Pasiva del protagonista; con la furia, también el daño que suma ahora. */
@@ -481,19 +469,5 @@ export class HudScene extends Phaser.Scene {
     c.lineStyle(1, color, 0.9);
     c.lineBetween(x - 8, y, x - 4, y).lineBetween(x + 4, y, x + 8, y);
     c.lineBetween(x, y - 8, x, y - 4).lineBetween(x, y + 4, x, y + 8);
-  }
-
-  private refreshDebug(delta: number): void {
-    if (this.debugText === null) return;
-    this.sinceRefresh += delta;
-    if (this.sinceRefresh < FPS_REFRESH_MS) return;
-    this.sinceRefresh = 0;
-    const { run, world } = this.view;
-    const fps = Math.round(this.game.loop.actualFps);
-    this.debugText.setText(
-      `SEED ${this.seed}  ROOM ${run.node.layout.id}  FPS ${fps}\n` +
-        `CALOR ${run.heat.value.toFixed(0)}  RAM ${run.ram.charges}  ENEMIGOS ${world.enemies.length}\n` +
-        `G inmortal · K limpiar sala · I siguiente implante · O arma · Y objeto · U mascota · J transformación`,
-    );
   }
 }
