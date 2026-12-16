@@ -19,6 +19,8 @@ const game = new Phaser.Game({
   backgroundColor: Palette.background,
   // Píxeles marcados pero sin deformarse aunque la escala no sea un número entero.
   smoothPixelArt: true,
+  // Assets relativos a la base del build ('/' en local, '/last-backup/' en GitHub Pages).
+  loader: { baseURL: import.meta.env.BASE_URL },
   scale: { ...windowSize(), mode: Phaser.Scale.NONE, fullscreenTarget: 'game' },
   // El orden importa: las escenas posteriores se pintan encima (el HUD, la última).
   scene: [
