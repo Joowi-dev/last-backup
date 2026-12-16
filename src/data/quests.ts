@@ -53,8 +53,8 @@ export const QUESTS: Record<HeroId, readonly QuestDef[]> = {
     {
       title: 'Para la deuda',
       stat: 'credits',
-      goal: 250,
-      ask: 'Halcyon no perdona y el motor tampoco. Junta 250 créditos por ahí y te paso mi cantimplora.',
+      goal: 120,
+      ask: 'Halcyon no perdona y el motor tampoco. Junta 120 créditos por ahí y te paso mi cantimplora.',
       wait: 'Aún no llega. Recoge hasta las monedas del suelo.',
       done: 'Suficiente para otro mes. Toma la cantimplora, es de las buenas.',
       reward: { relic: 'road_flask', fragments: 4 },
@@ -71,8 +71,8 @@ export const QUESTS: Record<HeroId, readonly QuestDef[]> = {
     {
       title: 'Carretera y manta',
       stat: 'credits',
-      goal: 600,
-      ask: '600 créditos y salimos de la deuda del motor. Entonces te monto el sidecar.',
+      goal: 300,
+      ask: '300 créditos y salimos de la deuda del motor. Entonces te monto el sidecar.',
       wait: 'El depósito sigue en reserva.',
       done: 'Listo. Súbete: ahora corres como yo.',
       reward: { relic: 'sidecar', fragments: 7 },
@@ -149,8 +149,8 @@ export const QUESTS: Record<HeroId, readonly QuestDef[]> = {
     {
       title: 'La colecta',
       stat: 'credits',
-      goal: 300,
-      ask: 'El local no se paga solo. Trae 300 créditos y suelto a la cucaracha.',
+      goal: 150,
+      ask: 'El local no se paga solo. Trae 150 créditos y suelto a la cucaracha.',
       wait: 'Con eso no pagamos ni los cables.',
       done: 'Alquiler pagado. La cucaracha te sigue; no la pises.',
       reward: { pet: 'roach', fragments: 5 },

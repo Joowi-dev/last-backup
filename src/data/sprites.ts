@@ -267,6 +267,12 @@ export const GUN_FRAMES: Record<GunName, number> = {
   bigiron: 17,
   sickle: 18,
   condenser: 19,
+  // Las de calor y RAM reutilizan dibujos. [PROV]
+  thermal: 10,
+  fusion: 11,
+  boiler: 9,
+  uplink: 6,
+  leecher: 12,
   // Las armas de serie usan el dibujo del arma a la que más se parecen.
   duelist: 5,
   scattergun: 2,

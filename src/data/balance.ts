@@ -62,6 +62,25 @@ export const HACK = {
   } as Partial<Record<EnemyKind | 'camera' | 'door', number>>,
 } as const;
 
+// Mecánicas de calor, RAM y hackeo para todos los personajes. Todo [PROV].
+/** V: suelta todo el calor en una onda; cuanto más calor, más grande y fuerte. */
+export const VENT = {
+  minHeat: 40,
+  radius: 50,
+  radiusPerHeat: 0.8,
+  damagePer10Heat: 1.2,
+  cooldownMs: 3000,
+} as const;
+
+/** X: gasta 1 de RAM, borra las balas cercanas y aturde. */
+export const DISCHARGE = { radius: 110, stunMs: 900 } as const;
+
+/** Quien ha sido hackeado queda expuesto un tiempo y recibe más daño. */
+export const EXPOSED = { ms: 4000, bonus: 0.4 } as const;
+
+/** Por debajo de este calor cuentan los bonus «en frío». */
+export const COLD_HEAT = 30;
+
 export const IMPLANT_VALUES = {
   critBonus: 0.15, // [GDD]
   spreadMultiplier: 0.6, // [GDD]
@@ -92,6 +111,12 @@ export type WeaponId =
   | 'bigiron'
   | 'sickle'
   | 'condenser'
+  // Armas de calor y de RAM.
+  | 'thermal'
+  | 'fusion'
+  | 'boiler'
+  | 'uplink'
+  | 'leecher'
   // Armas de serie de cada personaje: solo van en la ranura 1, nunca se encuentran.
   | 'duelist'
   | 'scattergun'
@@ -116,6 +141,8 @@ export interface WeaponDef {
   pierce?: number;
   /** Rebotes contra las paredes. */
   bounces?: number;
+  /** Calor que da cada disparo. */
+  heat?: number;
   /** Sonido sintetizado que usa. */
   sound: 'pistol' | 'smg' | 'shotgun';
   /** Arma de serie de un personaje: munición infinita y nunca sale en salas ni tiendas. */
@@ -362,6 +389,86 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     color: 0x58c8ff,
     sound: 'pistol',
     modifiers: [{ stat: 'beam', op: 'add', value: 1.6 }],
+  },
+  thermal: {
+    name: 'Cañón térmico',
+    note: 'sin munición: cada tiro calienta mucho',
+    damage: 14,
+    intervalMs: 700,
+    pellets: 1,
+    spreadDeg: 1,
+    bulletSpeed: 700,
+    rangePx: 520,
+    knockback: 180,
+    ammo: null,
+    heat: 16,
+    color: 0xff5a2b,
+    pierce: 3,
+    sound: 'shotgun',
+  },
+  fusion: {
+    name: 'Ametralladora de fusión',
+    note: 'sin munición: se calienta rápido',
+    damage: 1.6,
+    intervalMs: 90,
+    pellets: 1,
+    spreadDeg: 12,
+    bulletSpeed: 520,
+    rangePx: 380,
+    knockback: 20,
+    ammo: null,
+    heat: 3.2,
+    color: 0xffa24d,
+    sound: 'smg',
+  },
+  boiler: {
+    name: 'Caldera',
+    note: 'más calor, más daño; las bajas enfrían',
+    damage: 2.5,
+    intervalMs: 260,
+    pellets: 2,
+    spreadDeg: 14,
+    bulletSpeed: 440,
+    rangePx: 300,
+    knockback: 40,
+    ammo: 120,
+    heat: 3,
+    color: 0xff3b5c,
+    sound: 'shotgun',
+    modifiers: [
+      { stat: 'heatDamage', op: 'add', value: 1 },
+      { stat: 'killCool', op: 'add', value: 8 },
+    ],
+  },
+  uplink: {
+    name: 'Pistola de enlace',
+    note: 'algunos impactos hackean gratis',
+    damage: 2,
+    intervalMs: 230,
+    pellets: 1,
+    spreadDeg: 4,
+    bulletSpeed: 540,
+    rangePx: 420,
+    knockback: 30,
+    ammo: 130,
+    color: 0x3df4ff,
+    sound: 'pistol',
+    modifiers: [{ stat: 'hackShot', op: 'add', value: 0.1 }],
+  },
+  leecher: {
+    name: 'Chupadatos',
+    note: 'las bajas recargan RAM',
+    damage: 3,
+    intervalMs: 280,
+    pellets: 1,
+    spreadDeg: 5,
+    bulletSpeed: 500,
+    rangePx: 400,
+    knockback: 40,
+    ammo: 110,
+    color: 0xc05cff,
+    sound: 'pistol',
+    modifiers: [{ stat: 'killRam', op: 'add', value: 2500 }],
   },
   // Armas de serie. Todas rondan el daño por segundo de la pistola (7,4). [PROV]
   duelist: {
@@ -1274,17 +1381,19 @@ export const RUN = {
   healDrop: 0.5,
   ammoDropFraction: 0.25,
   clearAmmoFraction: 0.2,
+  /** Parte de los créditos de cada enemigo que de verdad suelta. */
+  killCreditShare: 0.4,
   rewardHeal: 2,
-  rewardCredits: 30,
+  rewardCredits: 15,
   // Los fragmentos se ganan despacio: una partida ganada da unos 15. [PROV]
   rewardFragments: 1,
   eliteFragments: 1,
   bossFragments: 2,
-  secretCredits: 20,
+  secretCredits: 15,
   secretFragments: 1,
   restHeal: 3,
-  implantPrice: 40,
-  weaponPrice: 30,
+  implantPrice: 50,
+  weaponPrice: 40,
   healPrice: 18,
   shopHeal: 2,
   ammoPrice: 10,
@@ -1334,6 +1443,11 @@ export const FX = {
     bigiron: 0.005,
     sickle: 0.002,
     condenser: 0.004,
+    thermal: 0.006,
+    fusion: 0.0012,
+    boiler: 0.004,
+    uplink: 0.0012,
+    leecher: 0.0015,
   } satisfies Record<WeaponId, number>,
   shakeHurt: 0.012,
   shakeExplosion: 0.01,

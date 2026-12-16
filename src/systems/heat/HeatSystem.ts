@@ -6,13 +6,15 @@ export class HeatSystem {
   /** Tiempo restante de bloqueo por sobrecalentamiento. */
   lockMs = 0;
   private idleMs = 0;
+  /** Cuánto antes empieza el overclock. */
+  shift = 0;
 
   get locked(): boolean {
     return this.lockMs > 0;
   }
 
   get overclocked(): boolean {
-    return !this.locked && this.value >= HEAT.overclockFrom;
+    return !this.locked && this.value >= HEAT.overclockFrom - this.shift;
   }
 
   /** Multiplicador de daño y cadencia. */

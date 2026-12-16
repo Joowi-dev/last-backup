@@ -302,7 +302,8 @@ export class RunState {
   blocker(offer: Offer, price: number): string | null {
     if (this.credits < price) return 'Créditos insuficientes';
     if (offer.type === 'heal' && this.integrity >= this.maxIntegrity) return 'Integridad al máximo';
-    if (offer.type === 'ammo' && this.weapons.length < 2) return 'No llevas un arma con munición';
+    if (offer.type === 'ammo' && !this.weapons.some((w) => w.ammo !== null))
+      return 'No llevas un arma con munición';
     if (offer.type === 'relic' && this.relics.includes(offer.id)) return 'Ya lo llevas';
     if (offer.type === 'pet' && this.pets.includes(offer.id)) return 'Ya la llevas';
     if (offer.type === 'pet' && this.pets.length >= PET_LIMITS.max) return 'No caben más mascotas';

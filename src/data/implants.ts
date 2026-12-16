@@ -123,6 +123,30 @@ export interface PlayerStats {
   hotArmor: number;
   /** Calor que quita cada hackeo, en lugar de darlo. */
   hackCool: number;
+  /** Multiplicador del tiempo que tarda un hackeo. */
+  hackTime: number;
+  /** Multiplicador del alcance del hackeo. */
+  hackRange: number;
+  /** Probabilidad de que un impacto hackee gratis. */
+  hackShot: number;
+  /** Daño añadido contra quien se ha hackeado. */
+  exploit: number;
+  /** Multiplicador de la purga de calor. */
+  ventPower: number;
+  /** Daño de la descarga de RAM. */
+  dischargeDamage: number;
+  /** Calor que quita la descarga de RAM. */
+  dischargeCool: number;
+  /** Daño añadido con el calor bajo. */
+  coldDamage: number;
+  /** Velocidad añadida con el calor al máximo. */
+  heatSpeed: number;
+  /** RAM que se recupera al sobrecalentarse. */
+  overheatRam: number;
+  /** Puntos de calor antes de tiempo a los que empieza el overclock. */
+  overclockShift: number;
+  /** Multiplicador del calor de las armas. */
+  weaponHeat: number;
   // De aquí al final, solo las sinergias (data/synergies.ts).
   /** Al rebotar, la bala sale hacia un enemigo. */
   bounceSeek: number;
@@ -237,6 +261,18 @@ export const BASE_STATS: Readonly<PlayerStats> = {
   bloodKills: 0,
   hotArmor: 1,
   hackCool: 0,
+  hackTime: 1,
+  hackRange: 1,
+  hackShot: 0,
+  exploit: 0,
+  ventPower: 1,
+  dischargeDamage: 0,
+  dischargeCool: 0,
+  coldDamage: 0,
+  heatSpeed: 0,
+  overheatRam: 0,
+  overclockShift: 0,
+  weaponHeat: 1,
   bounceSeek: 0,
   bounceDamage: 0,
   wallPierce: 0,

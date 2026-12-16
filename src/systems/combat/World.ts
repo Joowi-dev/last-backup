@@ -27,6 +27,10 @@ import {
   HOOK,
   TURRETS,
   HEAT,
+  VENT,
+  DISCHARGE,
+  EXPOSED,
+  COLD_HEAT,
   IMPLANT_VALUES,
   MIN_TELEGRAPH_MS,
   PLAYER,
@@ -151,6 +155,7 @@ export class World {
   readonly pedestals: Pedestal[] = [];
   readonly puddles: { x: number; y: number; ms: number }[] = [];
   private shots = 0;
+  private ventMs = 0;
   private arcMs = 0;
   private novaMs = 0;
   private puddleMs = 0;
@@ -335,7 +340,11 @@ export class World {
     for (const { target, at, radius } of candidates) {
       const distance = Math.hypot(at.x - x, at.y - y);
       if (distance > radius + HACK.cursorTolerance || distance >= bestDistance) continue;
-      if (Math.hypot(at.x - this.player.x, at.y - this.player.y) > HACK.range) continue;
+      if (
+        Math.hypot(at.x - this.player.x, at.y - this.player.y) >
+        HACK.range * this.run.stats.hackRange
+      )
+        continue;
       best = target;
       bestDistance = distance;
     }
@@ -366,6 +375,8 @@ export class World {
         ...input,
         dash: false,
         hack: false,
+        vent: false,
+        discharge: false,
         arms: false,
         nerves: false,
         skin: false,
@@ -388,14 +399,22 @@ export class World {
     }
     const worldDt = player.slowMs > 0 ? dt * IMPLANT_VALUES.slowFactor : dt;
 
+    run.heat.shift = run.stats.overclockShift;
+    this.ventMs = Math.max(0, this.ventMs - dt);
     run.heat.update(dt, run.stats.dissipationMultiplier * (this.rule?.dissipation ?? 1));
     run.ram.update(dt / run.stats.ramRecharge, run.stats.ram);
     this.updatePlayer(dt, input);
     if (this.finished === null) this.updateHack(dt, input);
+    if (this.finished === null && input.vent === true) this.vent();
+    if (this.finished === null && input.discharge === true) this.discharge();
     if (this.finished !== null) return;
 
     this.updateVisibility(dt);
-    for (const enemy of [...this.enemies]) this.updateEnemy(enemy, worldDt);
+    for (const enemy of [...this.enemies]) {
+      // Mientras está de tu lado no corre: queda expuesto cuando vuelve a ser enemigo.
+      if (enemy.allyMs <= 0) enemy.exposedMs = Math.max(0, enemy.exposedMs - worldDt);
+      this.updateEnemy(enemy, worldDt);
+    }
     this.separateEnemies(worldDt);
     this.updateBullets(dt, worldDt);
     this.updateMissiles(worldDt);
@@ -577,7 +596,11 @@ export class World {
       const netted = this.hazards.some(
         (h) => h.kind === 'net' && !h.friendly && this.inHazard(h, player),
       );
-      const speed = PLAYER.speed * run.stats.moveSpeed * (netted ? HAZARDS.netSlow : 1);
+      const speed =
+        PLAYER.speed *
+        run.stats.moveSpeed *
+        (1 + (run.stats.heatSpeed * run.heat.value) / HEAT.max) *
+        (netted ? HAZARDS.netSlow : 1);
       const dx = mx * speed - player.vx;
       const dy = my * speed - player.vy;
       const gap = Math.hypot(dx, dy);
@@ -624,6 +647,7 @@ export class World {
       stats.bulletDamage *
       (1 + (stats.heatDamage * run.heat.value) / HEAT.max) *
       (moving ? 1 + stats.moveDamage : 1) *
+      (run.heat.value < COLD_HEAT ? 1 + stats.coldDamage : 1) *
       (player.overchargeMs > 0 ? OVERCHARGE.damage : 1)
     );
   }
@@ -637,6 +661,10 @@ export class World {
   private chargeBeam(dt: number, holding: boolean): void {
     const { player, run } = this;
     const carried = run.weapon;
+    if (WEAPONS[carried.id].heat !== undefined && run.heat.locked) {
+      player.beamMs = 0;
+      return;
+    }
     if (holding) {
       if (carried.ammo !== null && carried.ammo <= 0) {
         this.fireWeapon();
@@ -680,6 +708,10 @@ export class World {
     const dx = Math.cos(aim);
     const dy = Math.sin(aim);
     this.events.push({ type: 'beam', x, y, toX: x + dx * length, toY: y + dy * length });
+    // El rayo calienta como los disparos que sustituye.
+    if (def.heat !== undefined) {
+      this.addHeat(def.heat * (BEAM.chargeMs / def.intervalMs) * charge * run.stats.weaponHeat);
+    }
   }
 
   /** Daña a todo lo que toca una franja recta (rayos). */
@@ -802,6 +834,11 @@ export class World {
     }
     const def = WEAPONS[carried.id];
     const { power, stats } = run;
+    // Bloqueado por sobrecalentamiento, las armas de calor no disparan.
+    if (def.heat !== undefined && run.heat.locked) {
+      player.fireMs = 200;
+      return;
+    }
     const damage = this.shotDamage();
     player.fireMs += def.intervalMs / power / this.fireRateNow();
     if (carried.ammo !== null) carried.ammo -= 1;
@@ -853,6 +890,7 @@ export class World {
       });
     }
     this.events.push({ type: 'shot', ...muzzle, angle: player.aim, weapon: carried.id });
+    if (def.heat !== undefined) this.addHeat(def.heat * stats.weaponHeat);
   }
 
   /** Punta del arma, sin llegar a atravesar una pared. */
@@ -873,6 +911,8 @@ export class World {
     if (!this.run.heat.add(amount)) return;
     this.run.tally.overheats += 1;
     this.hack = null;
+    const { overheatRam, ram } = this.run.stats;
+    if (overheatRam > 0) this.run.ram.restore(overheatRam, ram);
     this.events.push({ type: 'overheat' });
     if (this.run.stats.purge > 0) {
       const { x, y } = this.player;
@@ -933,6 +973,75 @@ export class World {
     if (thorns > 0) this.explode(x, y, THORNS_RADIUS, thorns, thorns);
   }
 
+  // --- Calor y RAM -----------------------------------------------------------------------------
+
+  /** Purga: cambia todo el calor por una onda que daña y borra balas. */
+  private vent(): void {
+    const { run, player } = this;
+    const heat = run.heat.value;
+    if (run.heat.locked || this.ventMs > 0) return;
+    if (heat < VENT.minHeat) {
+      this.events.push({ type: 'denied', text: `PURGA: FALTA CALOR (${VENT.minHeat})` });
+      return;
+    }
+    this.ventMs = VENT.cooldownMs;
+    run.heat.cool(heat);
+    const radius = VENT.radius + heat * VENT.radiusPerHeat;
+    const damage = (heat / 10) * VENT.damagePer10Heat * run.stats.ventPower * run.fury;
+    this.eraseBullets(radius);
+    this.explode(player.x, player.y, radius, damage, damage);
+  }
+
+  /** Descarga: gasta RAM para borrar las balas cercanas y aturdir. */
+  private discharge(): void {
+    const { run, player } = this;
+    if (this.rule?.noHack) {
+      this.events.push({ type: 'denied', text: 'SIN RED EN ESTA SALA' });
+      return;
+    }
+    if (run.heat.locked) {
+      this.events.push({ type: 'denied', text: 'SOBRECALENTADO' });
+      return;
+    }
+    if (this.player.frenzyMs > 0) {
+      this.events.push({ type: 'denied', text: 'SIN HACKEO EN FRENESÍ' });
+      return;
+    }
+    if (!run.ram.spend()) {
+      this.events.push({ type: 'denied', text: 'SIN RAM' });
+      return;
+    }
+    const { dischargeDamage, dischargeCool } = run.stats;
+    this.eraseBullets(DISCHARGE.radius);
+    if (dischargeCool > 0) run.heat.cool(dischargeCool);
+    this.events.push({
+      type: 'explosion',
+      x: player.x,
+      y: player.y,
+      radius: DISCHARGE.radius,
+      friendly: true,
+    });
+    for (const enemy of [...this.hostiles]) {
+      if (enemy.spawnMs > 0) continue;
+      const reach = DISCHARGE.radius + ENEMIES[enemy.kind].radius;
+      if (Math.hypot(enemy.x - player.x, enemy.y - player.y) > reach) continue;
+      // Si se está recuperando de una embestida, aturdirlo le cerraría el punto débil.
+      const open = ENEMIES[enemy.kind].exposed !== undefined && enemy.state === 'recover';
+      if (ENEMIES[enemy.kind].boss !== true && !open) this.stun(enemy, DISCHARGE.stunMs);
+      if (dischargeDamage > 0) this.damageEnemy(enemy, dischargeDamage, 0, 0, false);
+    }
+  }
+
+  private eraseBullets(radius: number): void {
+    const { x, y } = this.player;
+    for (const bullet of this.bullets) {
+      if (!bullet.active || bullet.friendly) continue;
+      if (Math.hypot(bullet.x - x, bullet.y - y) > radius) continue;
+      bullet.active = false;
+      this.events.push({ type: 'blocked', x: bullet.x, y: bullet.y });
+    }
+  }
+
   // --- Hackeo ----------------------------------------------------------------------------------
 
   private updateHack(dt: number, input: WorldInput): void {
@@ -957,9 +1066,13 @@ export class World {
       return;
     }
     this.hack.ms += dt;
-    if (this.hack.ms < HACK.castMs) return;
+    if (this.hack.ms < HACK.castMs * run.stats.hackTime) return;
     this.hack = null;
-    run.ram.spend();
+    // La RAM puede haberse gastado en una descarga mientras tanto.
+    if (!run.ram.spend()) {
+      this.events.push({ type: 'denied', text: 'SIN RAM' });
+      return;
+    }
     run.tally.hacks += 1;
     this.applyHack(target, { x: this.player.x, y: this.player.y });
     if (run.stats.hackShock > 0) hackShock(this);
@@ -1019,6 +1132,7 @@ export class World {
     // Puede haber muerto por la explosión del salto anterior.
     if (enemy.hp <= 0) return;
     this.breakShield(enemy);
+    enemy.exposedMs = EXPOSED.ms;
     const { hack } = ENEMIES[enemy.kind];
     if (this.run.stats.psychosis > 0 && (hack === 'stun' || hack === null)) {
       enemy.allyMs = enemy.allyTotalMs = PSYCHOSIS.ms * this.run.stats.allyTime;
@@ -1174,6 +1288,7 @@ export class World {
       stunMs: 0,
       allyMs: 0,
       allyTotalMs: 1,
+      exposedMs: 0,
       hurtMs: 0,
       knockX: 0,
       knockY: 0,
@@ -1379,7 +1494,9 @@ export class World {
     const def = ENEMIES[enemy.kind];
     // El gigante, tras estamparse contra una pared, queda expuesto un momento.
     const exposed = def.exposed !== undefined && enemy.state === 'recover' && enemy.shots > 0;
-    const damage = amount * (this.rule?.damageDealt ?? 1) * (exposed ? (def.exposed ?? 1) : 1);
+    const hacked = enemy.exposedMs > 0 ? 1 + EXPOSED.bonus + this.run.stats.exploit : 1;
+    const damage =
+      amount * (this.rule?.damageDealt ?? 1) * (exposed ? (def.exposed ?? 1) : 1) * hacked;
     const intact = enemy.hp >= enemy.maxHp && enemy.shield >= enemy.maxShield;
     const absorbed = Math.min(enemy.shield, damage);
     enemy.shield -= absorbed;
@@ -1447,12 +1564,13 @@ export class World {
       });
       this.events.push({ type: 'telegraph', x, y });
     }
-    const credits = def.credits + (enemy.variant === null ? 0 : VARIANT_ODDS.extraCredits);
+    const full = def.credits + (enemy.variant === null ? 0 : VARIANT_ODDS.extraCredits);
+    const credits = Math.max(1, Math.round(full * RUN.killCreditShare));
     for (let left = credits; left > 0; left -= 5) this.drop('credit', Math.min(5, left), enemy);
     const luck = 1 + this.run.stats.luck * 0.5;
     if (this.lootRng.chance(RUN.healDropChance * luck)) this.drop('heal', RUN.healDrop, enemy);
     if (
-      this.run.weapons.length > 1 &&
+      this.run.weapons.some((w) => w.ammo !== null) &&
       this.lootRng.chance(RUN.ammoDropChance * this.run.stats.ammoDrop * luck)
     ) {
       this.drop('ammo', RUN.ammoDropFraction, enemy);
@@ -1627,6 +1745,18 @@ export class World {
     const fx = carried ?? stats;
     const alive = enemy.hp > 0;
     if (alive && fx.poison > 0) this.poison(enemy, fx.poison);
+    // Hackeo por impacto: sin RAM ni calor.
+    if (
+      alive &&
+      stats.hackShot > 0 &&
+      enemy.exposedMs <= 0 &&
+      !this.rule?.noHack &&
+      this.isHackable(enemy) &&
+      this.relicRng.chance(stats.hackShot)
+    ) {
+      this.run.tally.hacks += 1;
+      this.applyHack({ type: 'enemy', enemy }, { x: this.player.x, y: this.player.y });
+    }
     if (alive && fx.stunChance > 0 && ENEMIES[enemy.kind].boss !== true) {
       if (this.relicRng.chance(fx.stunChance)) this.stun(enemy, POISON.stunMs);
     }

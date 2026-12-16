@@ -52,7 +52,7 @@ export interface RunSceneData {
   room: string | null;
 }
 
-type ActionKey = 'dash' | 'hack' | 'arms' | 'nerves' | 'skin' | 'interact';
+type ActionKey = 'dash' | 'hack' | 'arms' | 'nerves' | 'skin' | 'interact' | 'vent' | 'discharge';
 
 /** Tajo, latigazo o puñetazo que se está pintando. */
 type Slash = Extract<WorldEvent, { type: 'slash' }> & { ms: number };
@@ -294,6 +294,8 @@ export class RunScene extends Phaser.Scene implements RunView {
     on('F', play('nerves'));
     on('R', play('skin'));
     on('E', play('interact'));
+    on('V', play('vent'));
+    on('X', play('discharge'));
     on('ONE', () => this.selectWeapon(0));
     on('TWO', () => this.selectWeapon(1));
     on('ESC', () => {
@@ -704,6 +706,8 @@ export class RunScene extends Phaser.Scene implements RunView {
           fire: this.fireArmed && pointer.leftButtonDown(),
           dash: this.pressed.has('dash'),
           hack: this.pressed.has('hack'),
+          vent: this.pressed.has('vent'),
+          discharge: this.pressed.has('discharge'),
           arms: this.pressed.has('arms'),
           nerves: this.pressed.has('nerves'),
           skin: this.pressed.has('skin'),
@@ -1533,7 +1537,7 @@ export class RunScene extends Phaser.Scene implements RunView {
         g.lineBetween(at.x + sx * s, at.y + sy * s, at.x + sx * s, at.y + sy * (s - 5));
       }
       if (casting && world.hack !== null) {
-        const progress = world.hack.ms / HACK.castMs;
+        const progress = (world.hack.ms / HACK.castMs) * this.run.stats.hackTime;
         g.lineStyle(1, Palette.magenta, 0.8).lineBetween(player.x, player.y, at.x, at.y);
         g.lineStyle(3, Palette.magenta).beginPath();
         g.arc(at.x, at.y, radius - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);

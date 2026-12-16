@@ -301,7 +301,7 @@ export function roomOffers(
     case 'terminal': {
       const deals: Offer[] = [
         { type: 'deal', integrity: 1, gain: { type: 'fragments', amount: 3 } },
-        { type: 'deal', integrity: 1, gain: { type: 'credits', amount: 40 } },
+        { type: 'deal', integrity: 1, gain: { type: 'credits', amount: 20 } },
       ];
       deals.push(...rollContracts(rng, run, ['integrity', 'debt']));
       return { exclusive: true, offers: [...deals.map(free), ...debtOffer(run)] };

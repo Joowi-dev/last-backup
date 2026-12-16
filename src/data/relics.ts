@@ -425,6 +425,86 @@ export const RELICS = {
     add('fury', 0.1),
   ]),
   collar: def('Collar de adiestrador', 'Las mascotas pegan un 50 % más', [mul('petDamage', 1.5)]),
+  // Calor, RAM y hackeo.
+  thermocouple: def(
+    'Termopar trucado',
+    'El overclock empieza 20 puntos de calor antes',
+    [add('overclockShift', 20)],
+    'chem',
+  ),
+  exhaust: def(
+    'Tobera de purga',
+    'La purga de calor (V) pega un 60 % más',
+    [mul('ventPower', 1.6)],
+    'junk',
+  ),
+  ice_core: def(
+    'Núcleo frío',
+    '+35 % de daño con menos de 30 de calor',
+    [add('coldDamage', 0.35)],
+    'chem',
+  ),
+  turbine: def(
+    'Turbina térmica',
+    'Cuanto más calor, más corres (hasta +30 %)',
+    [add('heatSpeed', 0.3)],
+    'motion',
+  ),
+  data_boiler: def(
+    'Caldera de datos',
+    'Sobrecalentarte te llena la RAM',
+    [add('overheatRam', 99)],
+    'wire',
+  ),
+  ram_stick: def('Módulo de RAM pirata', '+1 de RAM', [add('ram', 1)], 'wire'),
+  overvolt: def(
+    'Reloj sobrevolteado',
+    'La RAM recarga un 30 % antes, pero disipas algo peor',
+    [mul('ramRecharge', 0.7), mul('dissipationMultiplier', 0.85)],
+    'wire',
+  ),
+  emp_coil: def(
+    'Bobina PEM',
+    'La descarga de RAM (X) además hace daño',
+    [add('dischargeDamage', 8)],
+    'wire',
+  ),
+  cryo_dump: def(
+    'Volcado criogénico',
+    'La descarga de RAM (X) quita 40 de calor',
+    [add('dischargeCool', 40)],
+    'chem',
+  ),
+  antenna: def(
+    'Antena larga',
+    'Hackeas desde más lejos y más rápido',
+    [mul('hackRange', 1.4), mul('hackTime', 0.7)],
+    'junk',
+  ),
+  zero_day: def(
+    'Exploit de día cero',
+    'Quien hackees recibe mucho más daño',
+    [add('exploit', 0.6)],
+    'wire',
+  ),
+  worm_rounds: def(
+    'Balas gusano',
+    '7 % de hackear gratis con cada impacto',
+    [add('hackShot', 0.07)],
+    'caliber',
+  ),
+  heat_ammo: def(
+    'Munición térmica',
+    'Las armas calientan un 40 % menos y el calor da daño',
+    [mul('weaponHeat', 0.6), add('heatDamage', 0.2)],
+    'caliber',
+  ),
+  redline: def(
+    'Línea roja',
+    'En overclock pegas y disparas todavía más',
+    [add('overclockBonus', 0.2)],
+    'blood',
+  ),
 } satisfies Record<string, RelicDef>;
 
 /** Cada premio de misión es de su personaje. */

@@ -340,7 +340,7 @@ export class HudScene extends Phaser.Scene {
     g.fillStyle(color).fillRect(x, y, (HEAT_WIDTH * heat.value) / HEAT.max, 12);
     g.lineStyle(1, 0x6d68c8).strokeRect(x + 0.5, y + 0.5, HEAT_WIDTH - 1, 11);
     g.fillStyle(0xffffff, 0.8);
-    g.fillRect(x + (HEAT_WIDTH * HEAT.overclockFrom) / HEAT.max, y - 1, 1, 14);
+    g.fillRect(x + (HEAT_WIDTH * (HEAT.overclockFrom - heat.shift)) / HEAT.max, y - 1, 1, 14);
     const state = heat.locked
       ? 'BLOQUEADO'
       : heat.overclocked

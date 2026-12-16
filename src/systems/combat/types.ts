@@ -45,6 +45,8 @@ export interface Enemy {
   allyMs: number;
   /** Duración total de ese cambio de bando. */
   allyTotalMs: number;
+  /** Tiempo que sigue expuesto tras un hackeo. */
+  exposedMs: number;
   hurtMs: number;
   knockX: number;
   knockY: number;
@@ -249,6 +251,10 @@ export interface WorldInput {
   fire: boolean;
   dash: boolean;
   hack: boolean;
+  /** Purgar el calor (V). */
+  vent?: boolean;
+  /** Descarga de RAM (X). */
+  discharge?: boolean;
   /** Teclas de habilidad: brazos, sistema nervioso y piel. */
   arms: boolean;
   nerves: boolean;
