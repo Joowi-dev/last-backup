@@ -292,8 +292,16 @@ export type WorldEvent =
     }
   | { type: 'launch' }
   | { type: 'zap'; x: number; y: number; toX: number; toY: number }
-  /** `quiet`: tramos extra del mismo disparo, que no suenan ni sacuden la pantalla. */
-  | { type: 'beam'; x: number; y: number; toX: number; toY: number; quiet?: boolean }
+  /** `quiet`: tramos extra del mismo disparo, sin sonido ni temblor; `end`: el último, que salpica. */
+  | {
+      type: 'beam';
+      x: number;
+      y: number;
+      toX: number;
+      toY: number;
+      quiet?: boolean;
+      end?: boolean;
+    }
   | { type: 'beamReady' }
   | { type: 'overcharge' }
   | { type: 'shock'; x: number; y: number; radius: number }

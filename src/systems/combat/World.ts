@@ -103,6 +103,8 @@ interface BeamSegment {
   y: number;
   toX: number;
   toY: number;
+  /** Rebotes que lleva el rayo al llegar a este tramo. */
+  bounce: number;
 }
 
 /** Distancia de un punto al tramo a-b. */
@@ -712,17 +714,22 @@ export class World {
       const extra = i - def.pellets + 1;
       const back = i >= forward;
       const fan = back || extra <= 0 ? 0 : Math.ceil(extra / 2) * FAN * (extra % 2 === 0 ? -1 : 1);
-      const angle = this.beamAim(player.aim + (back ? Math.PI : 0) + fan);
+      const angle = player.aim + (back ? Math.PI : 0) + fan;
       const damage = perPellet * (i === def.pellets - 1 ? def.pellets : 1);
       const path = this.beamPath(player, angle, (def.bounces ?? 0) + stats.bounces, width);
       const speed = def.bulletSpeed * stats.bulletSpeed;
-      const reach = this.beamStrike(path, width, damage, push, speed, 0, 0);
+      const reach = this.beamStrike(path, width, damage, push, speed, 0);
       if (stats.boomerang > 0) {
         // De vuelta sigue contando recorrido y rebotes, como una bala que vuelve.
-        const home = [...path]
-          .reverse()
-          .map((seg) => ({ x: seg.toX, y: seg.toY, toX: seg.x, toY: seg.y }));
-        this.beamStrike(home, width, damage, push, speed, reach, path.length - 1);
+        const turns = path[path.length - 1]?.bounce ?? 0;
+        const home = [...path].reverse().map((seg) => ({
+          x: seg.toX,
+          y: seg.toY,
+          toX: seg.x,
+          toY: seg.y,
+          bounce: 2 * turns - seg.bounce,
+        }));
+        this.beamStrike(home, width, damage, push, speed, reach);
       }
       const last = path[path.length - 1];
       if (
@@ -736,9 +743,17 @@ export class World {
         const lastLength = Math.hypot(last.toX - last.x, last.toY - last.y);
         this.shell(this.muzzle(last, lastAngle, lastLength), perPellet * forward);
       }
-      // Solo el primer tramo del disparo suena y hace temblar la pantalla.
-      path.forEach((seg, n) =>
-        this.events.push({ type: 'beam', ...seg, quiet: n > 0 || i > def.pellets - 1 }),
+      // Solo el primer tramo del disparo suena y hace temblar la pantalla; el último salpica.
+      path.forEach(({ x: fromX, y: fromY, toX, toY }, n) =>
+        this.events.push({
+          type: 'beam',
+          x: fromX,
+          y: fromY,
+          toX,
+          toY,
+          quiet: n > 0 || i > def.pellets - 1,
+          end: n === path.length - 1,
+        }),
       );
     }
     // El rayo calienta como los disparos que sustituye.
@@ -747,64 +762,115 @@ export class World {
     }
   }
 
-  /** Con la Aguja imantada el rayo se tuerce hacia el enemigo visible más cercano a la mira. */
-  private beamAim(angle: number): number {
-    if (this.run.stats.homing <= 0) return angle;
-    const { player } = this;
-    let best = BEAM.homingDeg * DEG;
-    let aim = angle;
-    for (const enemy of this.hostiles) {
-      if (enemy.spawnMs > 0 || !this.grid.hasLineOfSight(player, enemy)) continue;
-      const toward = Math.atan2(enemy.y - player.y, enemy.x - player.x);
-      const gap = Math.abs(Math.atan2(Math.sin(toward - angle), Math.cos(toward - angle)));
-      if (gap >= best) continue;
-      best = gap;
-      aim = toward;
-    }
-    return aim;
-  }
-
-  /** Tramos del rayo: rebota en las paredes como las balas, o las atraviesa con fase. */
+  /**
+   * Tramos del rayo. Rebota en las paredes como las balas, o las atraviesa con fase. Con balas
+   * guiadas avanza a pasos cortos y se curva hacia el enemigo más cercano que tenga delante.
+   */
   private beamPath(from: Point, angle: number, bounces: number, width: number): BeamSegment[] {
     const { grid, run } = this;
+    const { homing, wallPierce, bounceSeek } = run.stats;
     const segments: BeamSegment[] = [];
-    // Para la Bala sabueso: no vuelve a buscar a quien ya ha atravesado.
+    // Para las guiadas y la Bala sabueso: no vuelve a buscar a quien ya ha atravesado.
     const crossed = new Set<number>();
     let left = BEAM.length * run.stats.range;
     let { x, y } = from;
-    let dx = Math.cos(angle);
-    let dy = Math.sin(angle);
-    for (let n = 0; n <= bounces && left > 1; n++) {
-      if (run.stats.wallPierce > 0) {
-        segments.push({ x, y, toX: x + dx * left, toY: y + dy * left });
-        break;
+    let heading = angle;
+    let bounce = 0;
+    const step = homing > 0 ? BEAM.homingStep : Infinity;
+    // Presa fijada: solo se busca otra cuando la atraviesa, muere o se queda atrás.
+    let prey: Enemy | null = null;
+    while (left > 1) {
+      const len = Math.min(step, left);
+      const before = heading;
+      if (homing > 0) {
+        if (prey !== null && !this.isPrey(prey, x, y, heading, crossed)) prey = null;
+        prey ??= this.findPrey(x, y, heading, crossed);
+        if (prey !== null) {
+          const maxTurn = Math.min(BEAM.homingMaxTurn, homing * BEAM.homingTurn * len);
+          heading = this.turnToward(x, y, heading, prey, maxTurn);
+        }
       }
-      const free = grid.raycast(x, y, Math.atan2(dy, dx), left);
-      const toX = x + dx * free;
-      const toY = y + dy * free;
-      segments.push({ x, y, toX, toY });
+      const dx = Math.cos(heading);
+      const dy = Math.sin(heading);
+      const free = wallPierce > 0 ? len : grid.raycast(x, y, heading, len);
+      const seg = { x, y, toX: x + dx * free, toY: y + dy * free, bounce };
+      // Los pasos que siguen recto se juntan en un solo tramo.
+      const last = segments[segments.length - 1];
+      const straight = last !== undefined && heading === before && last.bounce === bounce;
+      if (straight && last.toX === x && last.toY === y) {
+        last.toX = seg.toX;
+        last.toY = seg.toY;
+      } else segments.push(seg);
       for (const enemy of this.enemies)
-        if (this.inBeam(enemy, { x, y, toX, toY }, width)) crossed.add(enemy.id);
-      left -= free;
-      if (left <= 1 || n === bounces) break;
+        if (this.inBeam(enemy, seg, width) !== null) crossed.add(enemy.id);
+      // Con fase no hay pared que lo pare, pero no sale de la sala.
+      left -= Math.max(free, 4);
+      x = seg.toX;
+      y = seg.toY;
+      if (wallPierce > 0 && (x < 0 || y < 0 || x > grid.width || y > grid.height)) break;
+      if (free >= len) continue;
+      if (bounce >= bounces) break;
       // Se refleja el eje por el que ha entrado en la pared, como en bounce().
-      const backX = toX - dx * 4;
-      const backY = toY - dy * 4;
-      const sideways = grid.isOpaqueAt(toX, backY);
-      const vertical = grid.isOpaqueAt(backX, toY);
-      if (sideways || !vertical) dx = -dx;
-      if (vertical || !sideways) dy = -dy;
+      bounce += 1;
+      const backX = x - dx * 4;
+      const backY = y - dy * 4;
+      const sideways = grid.isOpaqueAt(x, backY);
+      const vertical = grid.isOpaqueAt(backX, y);
+      let rx = dx;
+      let ry = dy;
+      if (sideways || !vertical) rx = -rx;
+      if (vertical || !sideways) ry = -ry;
       x = backX;
       y = backY;
+      heading = Math.atan2(ry, rx);
       // La Bala sabueso: tras rebotar sale hacia el enemigo visible más cercano.
-      const prey = run.stats.bounceSeek > 0 ? this.nearestVisible({ x, y }, crossed) : null;
-      if (prey !== null) {
-        const toward = Math.atan2(prey.y - y, prey.x - x);
-        dx = Math.cos(toward);
-        dy = Math.sin(toward);
-      }
+      const seek = bounceSeek > 0 ? this.nearestVisible({ x, y }, crossed) : null;
+      if (seek !== null) heading = Math.atan2(seek.y - y, seek.x - x);
     }
     return segments;
+  }
+
+  /** Enemigo visible más cercano que el rayo tiene delante y aún no ha atravesado. */
+  private findPrey(x: number, y: number, heading: number, skip: ReadonlySet<number>): Enemy | null {
+    // Primero por distancia; la línea de visión, que es lo caro, solo hasta dar con uno.
+    const ahead = this.enemies
+      .filter((enemy) => this.isAhead(enemy, x, y, heading, skip))
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    return ahead.find((enemy) => this.grid.hasLineOfSight({ x, y }, enemy)) ?? null;
+  }
+
+  private isAhead(
+    enemy: Enemy,
+    x: number,
+    y: number,
+    heading: number,
+    skip: ReadonlySet<number>,
+  ): boolean {
+    if (enemy.hp <= 0 || enemy.allyMs > 0 || enemy.spawnMs > 0 || skip.has(enemy.id)) return false;
+    const gap = Math.atan2(enemy.y - y, enemy.x - x) - heading;
+    return Math.abs(Math.atan2(Math.sin(gap), Math.cos(gap))) <= Math.PI / 2;
+  }
+
+  private isPrey(
+    enemy: Enemy,
+    x: number,
+    y: number,
+    heading: number,
+    skip: ReadonlySet<number>,
+  ): boolean {
+    return this.enemies.includes(enemy) && this.isAhead(enemy, x, y, heading, skip);
+  }
+
+  /**
+   * Gira hasta `maxTurn` hacia la presa. Si está tan cerca que no la alcanzaría girando, va
+   * derecho a ella: así no la rodea sin tocarla.
+   */
+  private turnToward(x: number, y: number, heading: number, prey: Enemy, maxTurn: number): number {
+    const toward = Math.atan2(prey.y - y, prey.x - x);
+    const gap = Math.atan2(Math.sin(toward - heading), Math.cos(toward - heading));
+    const radius = BEAM.homingStep / Math.max(1e-6, maxTurn);
+    if (Math.hypot(prey.x - x, prey.y - y) < radius * 2) return toward;
+    return heading + Math.min(maxTurn, Math.max(-maxTurn, gap));
   }
 
   private nearestVisible(from: Point, skip: ReadonlySet<number>): Enemy | null {
@@ -828,15 +894,14 @@ export class World {
     knockback: number,
     speed: number,
     startTravelled: number,
-    startBounces: number,
   ): number {
     const hit = new Set<number>();
     const { growth, bounceDamage, splitShot } = this.run.stats;
     let travelled = startTravelled;
-    path.forEach((seg, n) => {
+    path.forEach((seg) => {
       const length = Math.hypot(seg.toX - seg.x, seg.toY - seg.y);
       const angle = Math.atan2(seg.toY - seg.y, seg.toX - seg.x);
-      const bounced = (1 + bounceDamage) ** (startBounces + n);
+      const bounced = (1 + bounceDamage) ** seg.bounce;
       for (const enemy of [...this.enemies]) {
         if (hit.has(enemy.id) || enemy.hp <= 0 || enemy.spawnMs > 0 || enemy.allyMs > 0) continue;
         const along = this.inBeam(enemy, seg, width);
