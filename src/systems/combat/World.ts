@@ -28,6 +28,7 @@ import {
   TURRETS,
   HEAT,
   VENT,
+  ENEMY_DAMAGE,
   DISCHARGE,
   EXPOSED,
   COLD_HEAT,
@@ -963,7 +964,8 @@ export class World {
     }
     this.events.push({ type: 'hurt', x: player.x, y: player.y });
     const armor = heat.overclocked ? stats.hotArmor : 1;
-    if (!this.god) this.loseIntegrity(amount * armor * (this.rule?.damageTaken ?? 1));
+    if (!this.god)
+      this.loseIntegrity(amount * ENEMY_DAMAGE * armor * (this.rule?.damageTaken ?? 1));
     if (this.finished === null) this.burstThorns();
   }
 

@@ -3,7 +3,7 @@ import { pet } from '../data/pets';
 import { relic } from '../data/relics';
 import { echoOf } from '../systems/run/echo';
 import { currentQuest, stepOf } from '../systems/run/quests';
-import { GAME_WIDTH, SceneKey } from '../core/constants';
+import { GAME_WIDTH, SceneKey, RegistryKey } from '../core/constants';
 import { decimal } from '../core/format';
 import { generateSeed } from '../core/rng';
 import { IMPLANTS } from '../data/implants';
@@ -117,10 +117,10 @@ export class GameOverScene extends Phaser.Scene {
       },
     );
 
-    // Con ?room= se repite la misma sala; desde el título se juega la partida normal.
-    const { room } = readDebugParams(this);
+    // ?room= solo vale para la primera partida: al morir se empieza desde el principio.
     const start = (seed: string): void => {
-      const data: RunSceneData = { seed, room };
+      this.registry.set(RegistryKey.DebugParams, { ...readDebugParams(this), room: null });
+      const data: RunSceneData = { seed, room: null };
       this.scene.start(SceneKey.Run, data);
     };
     // Breve espera: quien muere disparando no debe saltarse el resumen.
@@ -141,7 +141,8 @@ export class GameOverScene extends Phaser.Scene {
       on('ENTER', fresh);
       on('R', () => start(run.rng.seed));
       on('C', () => {
-        const data: SelectSceneData = { room };
+        this.registry.set(RegistryKey.DebugParams, { ...readDebugParams(this), room: null });
+        const data: SelectSceneData = { room: null };
         this.scene.start(SceneKey.Select, data);
       });
       on('D', () => this.scene.start(SceneKey.Hub));

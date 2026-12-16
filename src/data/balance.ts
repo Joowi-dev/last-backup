@@ -1360,6 +1360,9 @@ export const HOOK = {
 /** Daño de las balas de un enemigo que ha cambiado de bando sin tabla propia. [PROV] */
 export const ALLY_SHOT_DAMAGE = 2;
 
+/** Multiplica todo el daño que hacen los enemigos y sus peligros (no el sobrecalentamiento). [PROV] */
+export const ENEMY_DAMAGE = 2;
+
 /** Multiplica el tamaño de las oleadas en cada nivel. [PROV] */
 export const DIFFICULTY = { budget: [1.15, 1.5, 1.9] } as const;
 
