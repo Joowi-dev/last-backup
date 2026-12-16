@@ -1,0 +1,116 @@
+// Texturas del juego: hojas de sprites de public/assets/sprites y un par de brillos hechos en el momento.
+import type Phaser from 'phaser';
+import { HEROES, type HeroId } from '../../data/heroes';
+import {
+  ACTORS,
+  BOSS_ART_HEIGHT,
+  BOSS_ART_WIDTH,
+  SEAMSTRESS,
+  type ActorKind,
+  ICON_RES,
+} from '../../data/sprites';
+
+export const Tex = {
+  bullet: 'bullet',
+  muzzle: 'muzzle',
+  guns: 'guns',
+  icons: 'icons',
+  abilities: 'abilities',
+  implants: 'implants',
+  relics: 'relics',
+  pets: 'pets',
+  forms: 'forms',
+  portraits: 'portraits',
+  faces: 'faces',
+  blackout: 'blackout',
+  tiles: 'tiles',
+  doors: 'doors',
+  props: 'props',
+  cars: 'cars',
+  facade: 'facade',
+  counter: 'counter',
+  seamstress: 'seamstress',
+  bossArt: 'bossart',
+  explosion: 'explosion',
+  room: 'room',
+  shadow: 'shadow',
+  glow: 'glow',
+  spark: 'spark',
+} as const;
+
+export const actorTexture = (kind: Exclude<ActorKind, 'player'>): string => `actor_${kind}`;
+/** Fotograma de portraits.png y de faces.png (la cara recortada), en el orden de HEROES. */
+export const portraitFrame = (id: HeroId): number => HEROES.findIndex((hero) => hero.id === id);
+export const heroTexture = (id: HeroId): string => `hero_${id}`;
+/** Atlas del escenario de cada personaje: fondo y objetos (tools/sprites/homes.mjs). */
+export const homeTexture = (id: HeroId): string => `home_${id}`;
+
+const path = (name: string): string => `assets/sprites/${name}.png`;
+
+export function loadSprites(scene: Phaser.Scene): void {
+  const { load } = scene;
+  const sheet = (key: string, file: string, kind: ActorKind): void => {
+    const { width, height } = ACTORS[kind];
+    load.spritesheet(key, path(file), { frameWidth: width, frameHeight: height });
+  };
+  for (const kind of Object.keys(ACTORS) as ActorKind[]) {
+    if (kind !== 'player') sheet(actorTexture(kind), kind, kind);
+  }
+  for (const { id } of HEROES) sheet(heroTexture(id), heroTexture(id), 'player');
+  load.image(Tex.bullet, path('bullet'));
+  load.image(Tex.muzzle, path('muzzle'));
+  load.spritesheet(Tex.guns, path('guns'), {
+    frameWidth: 32 * ICON_RES,
+    frameHeight: 16 * ICON_RES,
+  });
+  const icon = { frameWidth: 16 * ICON_RES, frameHeight: 16 * ICON_RES };
+  load.spritesheet(Tex.icons, path('icons'), icon);
+  load.spritesheet(Tex.abilities, path('abilities'), icon);
+  load.spritesheet(Tex.implants, path('implants'), icon);
+  load.spritesheet(Tex.relics, path('relics'), icon);
+  load.spritesheet(Tex.pets, path('pets'), icon);
+  load.spritesheet(Tex.forms, path('forms'), { frameWidth: 48, frameHeight: 60 });
+  load.spritesheet(Tex.portraits, path('portraits'), { frameWidth: 96, frameHeight: 96 });
+  load.spritesheet(Tex.faces, path('faces'), { frameWidth: 64, frameHeight: 64 });
+  load.spritesheet(Tex.tiles, path('tiles'), { frameWidth: 32, frameHeight: 32 });
+  load.spritesheet(Tex.doors, path('doors'), { frameWidth: 40, frameHeight: 32 });
+  load.spritesheet(Tex.props, path('props'), { frameWidth: 40, frameHeight: 64 });
+  load.spritesheet(Tex.cars, path('cars'), { frameWidth: 72, frameHeight: 64 });
+  load.image(Tex.facade, path('facade'));
+  load.spritesheet(Tex.bossArt, path('bossart'), {
+    frameWidth: BOSS_ART_WIDTH,
+    frameHeight: BOSS_ART_HEIGHT,
+  });
+  load.image(Tex.counter, path('counter'));
+  const { width, height } = SEAMSTRESS;
+  load.spritesheet(Tex.seamstress, path('seamstress'), { frameWidth: width, frameHeight: height });
+  load.spritesheet(Tex.explosion, path('explosion'), { frameWidth: 64, frameHeight: 64 });
+}
+
+/** Brillos y animaciones globales, una sola vez por partida del navegador. */
+export function createTextures(scene: Phaser.Scene): void {
+  if (scene.textures.exists(Tex.glow)) return;
+  const g = scene.make.graphics({}, false);
+  g.fillStyle(0xffffff).fillRect(0, 0, 3, 3);
+  g.generateTexture(Tex.spark, 3, 3);
+  g.destroy();
+  scene.anims.create({
+    key: Tex.explosion,
+    frames: scene.anims.generateFrameNumbers(Tex.explosion, { start: 0, end: 7 }),
+    frameRate: 20,
+    hideOnComplete: true,
+  });
+
+  const size = 64;
+  const canvas = scene.textures.createCanvas(Tex.glow, size, size);
+  if (canvas !== null) {
+    const context = canvas.getContext();
+    const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, 32);
+    gradient.addColorStop(0, 'rgba(255,255,255,0.55)');
+    gradient.addColorStop(0.4, 'rgba(255,255,255,0.18)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+    canvas.refresh();
+  }
+}

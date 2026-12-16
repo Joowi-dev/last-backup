@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vite';
 
 export default defineConfig({
   build: {
@@ -12,9 +12,5 @@ export default defineConfig({
         },
       },
     },
-  },
-  test: {
-    include: ['tests/unit/**/*.test.ts'],
-    environment: 'node',
   },
 });

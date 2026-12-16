@@ -2,44 +2,42 @@
 
 Roguelite de disparos con vista cenital y ambientación cyberpunk, para navegador.
 
-> En desarrollo. Título provisional.
+> Versión alpha. Título provisional.
 
-## Ejecutar en local
+## Jugar
+Necesitas [Node.js](https://nodejs.org) 24 o superior.
+
 ```bash
 npm install
 npm run dev
 ```
 
-## Scripts
-| Comando | Qué hace |
+Abre en el navegador la dirección que muestra la terminal (normalmente http://localhost:5173).
+
+Para publicarlo en un servidor web, `npm run build` deja el juego compilado en `dist/`.
+
+## Controles
+| Tecla | Acción |
 |---|---|
-| `npm run dev` | Servidor de desarrollo |
-| `npm run typecheck` | Comprobación de tipos (`tsc --noEmit`) |
-| `npm run lint` | ESLint |
-| `npm run format` | Formatea el código con Prettier |
-| `npm run format:check` | Comprueba el formato sin modificar archivos |
-| `npm run test` | Tests unitarios (Vitest) |
-| `npm run test:e2e` | Tests end-to-end de humo (Playwright) |
-| `npm run build` | Build de producción en `dist/` |
-| `npm run check` | typecheck + lint + format:check + test + build |
+| WASD | Moverse |
+| Ratón | Apuntar y disparar |
+| Espacio | Dash |
+| Q | Hackear lo que señalas |
+| Clic derecho | Habilidad de brazos |
+| F | Habilidad del sistema nervioso |
+| R | Habilidad de piel |
+| E | Coger, comprar, firmar |
+| 1, 2, rueda | Cambiar de arma |
+| Esc | Pausa y mejoras |
+| M / N | Silenciar todo / la música |
+| P | Pantalla completa |
 
-## Parámetros de depuración
-| Parámetro | Efecto |
-|---|---|
-| `?debug=1` | Hitboxes, FPS, semilla actual, calor y RAM |
-| `?seed=12345` | Partida reproducible |
-| `?room=<id>` | Carga directamente una sala |
-
-## Documentación
-- [Diseño del juego](docs/GDD.md)
-- [Hoja de ruta](docs/ROADMAP.md)
-- [Créditos y licencias](docs/CREDITS.md)
-
-## Stack
-Phaser 4 · TypeScript · Vite · Vitest · Playwright
+## Créditos
+- Música: ansimuz y Tsorthan Grove (CC0, [OpenGameArt](https://opengameart.org)).
+- Algunas piezas de los escenarios: [Kenney](https://kenney.nl) (CC0).
 
 ## Autor
 Joel Mendoza Acosta
 
 ## Licencia
-El código se publica bajo licencia [MIT](LICENSE). Los assets de terceros tienen sus propias licencias, listadas en [CREDITS.md](docs/CREDITS.md).
+Código bajo licencia [MIT](LICENSE).
