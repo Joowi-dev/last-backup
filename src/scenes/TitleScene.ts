@@ -3,12 +3,22 @@ import { GAME_HEIGHT, GAME_WIDTH, SceneKey } from '../core/constants';
 import { generateSeed, Rng } from '../core/rng';
 import { unlockAudio } from '../systems/fx/audio';
 import { music } from '../systems/fx/music';
+import { Tex } from '../systems/fx/textures';
 import { sfx } from '../systems/fx/sfx';
-import { hasHero, loadMeta } from '../systems/save/meta';
+import type { HeroId } from '../data/heroes';
+import { hasHero, loadHero, loadMeta } from '../systems/save/meta';
 import { MenuList } from '../ui/menuList';
 import { OptionsPanel } from '../ui/optionsPanel';
 import { bindSoundKeys } from '../ui/soundKeys';
-import { ART, createTitleTextures, HERO_FRAMES, LOGO_SCALE, SIGNS, TitleTex } from '../ui/titleArt';
+import {
+  ART,
+  createTitleTextures,
+  LOGO_SCALE,
+  SIGN_PAD,
+  SIGNS,
+  TitleTex,
+  titleHeroFrame,
+} from '../ui/titleArt';
 import { bindFullscreen, fitMenu } from '../ui/viewport';
 import { label } from '../ui/widgets';
 import type { RunSceneData } from './RunScene';
@@ -24,11 +34,13 @@ const CREDITS = [
   ['Motor', 'Phaser'],
 ] as const;
 
-const HERO_FRAME_MS = 170;
+const HERO_FRAME_MS = 240;
 const DROPS = 260;
 const CARS = 5;
 /** Cuánto se mueve cada capa con el ratón, en píxeles. */
 const DEPTHS = { sky: 1, tower: 2, middle: 4, near: 7, roof: 11 } as const;
+/** Anillo de la Torre Halcyon: semiejes en píxeles y tramos con que se dibuja cada mitad. */
+const RING = { rx: 40, ry: 7, steps: 24 } as const;
 type Layer = keyof typeof DEPTHS;
 
 /** Portada: azotea frente a la torre, con el menú principal. */
@@ -42,7 +54,10 @@ export class TitleScene extends Phaser.Scene {
   private layers: { image: Phaser.GameObjects.Image; x: number; y: number; layer: Layer }[] = [];
   private signs: Phaser.GameObjects.Image[] = [];
   private hero!: Phaser.GameObjects.Image;
+  private heroId: HeroId = 'ronin';
   private logo!: Phaser.GameObjects.Image;
+  /** Mitad del anillo que queda detrás de la torre, y la de delante con el resto del cielo. */
+  private ringBack!: Phaser.GameObjects.Graphics;
   private ring!: Phaser.GameObjects.Graphics;
   private rain!: Phaser.GameObjects.Graphics;
   private hint!: Phaser.GameObjects.Text;
@@ -141,15 +156,19 @@ export class TitleScene extends Phaser.Scene {
   private buildScenery(): void {
     const rng = new Rng('lluvia');
     this.addLayer(TitleTex.sky, 0, 0, 'sky').setScale(1.01);
+    this.ringBack = this.add.graphics();
     this.addLayer(TitleTex.tower, 541, 0, 'tower');
     this.ring = this.add.graphics();
     this.addLayer(TitleTex.middle, 0, 0, 'middle');
     SIGNS.forEach(({ x, y }, i) => {
-      this.signs.push(this.addLayer(`${TitleTex.sign}${i}`, x - 6, y - 6, 'middle'));
+      this.signs.push(this.addLayer(`${TitleTex.sign}${i}`, x - SIGN_PAD, y - SIGN_PAD, 'middle'));
     });
     this.addLayer(TitleTex.near, 0, 0, 'near');
     this.addLayer(TitleTex.roof, 0, 0, 'roof');
-    this.hero = this.addLayer(`${TitleTex.hero}0`, 588, 161, 'roof');
+    // De espaldas en la azotea: el protagonista elegido.
+    this.heroId = loadHero();
+    this.hero = this.addLayer(Tex.titleHeroes, 588, 161, 'roof');
+    this.hero.setFrame(titleHeroFrame(this.heroId, 0));
     // En pantallas casi cuadradas se ve por debajo del dibujo: se prolongan la ciudad y la azotea.
     const floor = ART.height - ART.top - 8;
     const below = this.add.graphics();
@@ -181,8 +200,7 @@ export class TitleScene extends Phaser.Scene {
     for (const { image, x, y, layer } of this.layers) {
       image.setPosition(x - this.drift.x * DEPTHS[layer], y - (this.drift.y * DEPTHS[layer]) / 3);
     }
-    const frame = Math.floor(time / HERO_FRAME_MS) % HERO_FRAMES;
-    this.hero.setTexture(`${TitleTex.hero}${frame}`);
+    this.hero.setFrame(titleHeroFrame(this.heroId, Math.floor(time / HERO_FRAME_MS)));
     this.signs.forEach((sign, i) => {
       // Cada rótulo falla a su ritmo.
       const beat = Math.sin(time / (310 + i * 70) + i * 2) + Math.sin(time / 47 + i * 5) * 0.4;
@@ -197,14 +215,40 @@ export class TitleScene extends Phaser.Scene {
     this.panel.draw(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 8);
   }
 
+  /** Tramo de la elipse del anillo entre dos ángulos, como una línea quebrada. */
+  private arc(
+    g: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    from: number,
+    to: number,
+  ): void {
+    g.beginPath();
+    for (let i = 0; i <= RING.steps; i++) {
+      const angle = from + ((to - from) * i) / RING.steps;
+      const px = x + Math.cos(angle) * RING.rx;
+      const py = y + Math.sin(angle) * RING.ry;
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.strokePath();
+  }
+
   private drawSky(time: number): void {
     const g = this.ring.clear();
+    const back = this.ringBack.clear();
     const x = 601 - ART.left - this.drift.x * DEPTHS.tower;
     const y = 152 - ART.top;
-    g.lineStyle(2, 0x49e3ff, 0.75 + 0.25 * Math.sin(time / 700)).strokeEllipse(x, y, 80, 14);
-    // Luz que da vueltas al anillo.
+    // Se mira desde abajo: la mitad de arriba es la cercana y la de abajo pasa por detrás de la torre.
+    const glow = 0.75 + 0.25 * Math.sin(time / 700);
+    this.arc(back.lineStyle(2, 0x49e3ff, glow * 0.6), x, y, 0, Math.PI);
+    this.arc(g.lineStyle(2, 0x49e3ff, glow), x, y, Math.PI, Math.PI * 2);
+    // Luz que da vueltas al anillo: por detrás, la tapa la torre.
     const turn = time / 900;
-    g.fillStyle(0xffffff).fillRect(x + Math.cos(turn) * 40 - 1, y + Math.sin(turn) * 7 - 1, 3, 2);
+    const near = Math.sin(turn) < 0;
+    (near ? g : back)
+      .fillStyle(0xffffff, near ? 1 : 0.6)
+      .fillRect(x + Math.cos(turn) * RING.rx - 1, y + Math.sin(turn) * RING.ry - 1, 3, 2);
     g.fillStyle(0xff3b5c, time % 1800 < 900 ? 1 : 0.25).fillRect(x - 3, y - 85, 4, 3);
     for (const { y: lane, speed, offset, color } of this.cars) {
       const span = ART.width + 40;

@@ -2,6 +2,7 @@
 // en lienzos de baja resolución. Es más ancha que el menú para cubrir pantallas que no sean 16:9.
 import type Phaser from 'phaser';
 import { Rng } from '../core/rng';
+import { HEROES, type HeroId } from '../data/heroes';
 
 /** Tamaño de la escena y posición del menú de 640x360 dentro de ella. */
 export const ART = { width: 1000, height: 480, left: 180, top: 60 } as const;
@@ -12,24 +13,35 @@ export const TitleTex = {
   middle: 'title_middle',
   near: 'title_near',
   roof: 'title_roof',
-  hero: 'title_hero',
   sign: 'title_sign',
   logo: 'title_logo',
   veil: 'title_veil',
 } as const;
 
-export const HERO_FRAMES = 6;
+/** Poses del viento de la figura de la portada, en bucle: columnas de titleheroes.png. */
+const HERO_WIND = [0, 1, 1, 0, 2, 2] as const;
+const HERO_POSES = 3;
+
+/** Fotograma de titleheroes.png del protagonista elegido en el paso `step` de la animación. */
+export const titleHeroFrame = (id: HeroId, step: number): number =>
+  HEROES.findIndex((hero) => hero.id === id) * HERO_POSES +
+  (HERO_WIND[step % HERO_WIND.length] ?? 0);
 /** El logotipo se dibuja a mayor resolución que el resto, para que quede nítido. */
 export const LOGO_SCALE = 4;
 
-/** Rótulos de neón: posición en la escena, tamaño y color. Van sueltos para que parpadeen. */
+/**
+ * Rótulos de neón: posición en la escena, tamaño, color, texto y la letra fundida (-1 si no hay).
+ * Van sueltos para que parpadeen.
+ */
 export const SIGNS = [
-  { x: 480, y: 246, width: 15, height: 74, color: '#ff2bd6' },
-  { x: 746, y: 190, width: 17, height: 92, color: '#28f0ff' },
-  { x: 544, y: 296, width: 30, height: 20, color: '#ffd23f' },
-  { x: 92, y: 210, width: 16, height: 80, color: '#28f0ff' },
-  { x: 880, y: 230, width: 15, height: 70, color: '#ff2bd6' },
+  { x: 480, y: 246, width: 15, height: 74, color: '#ff2bd6', text: 'ホテル', dead: 1 },
+  { x: 792, y: 214, width: 17, height: 92, color: '#28f0ff', text: 'ラーメン', dead: -1 },
+  { x: 544, y: 296, width: 30, height: 20, color: '#ffd23f', text: 'バー', dead: -1 },
+  { x: 92, y: 210, width: 16, height: 80, color: '#28f0ff', text: 'カラオケ', dead: -1 },
+  { x: 880, y: 230, width: 15, height: 70, color: '#ff2bd6', text: 'クラブ', dead: 2 },
 ] as const;
+/** Margen del lienzo de cada rótulo alrededor de la caja, para el halo. */
+export const SIGN_PAD = 8;
 
 type Context = CanvasRenderingContext2D;
 type Shape = readonly (readonly [number, number])[];
@@ -132,20 +144,122 @@ function tower(g: Context, rng: Rng): void {
   }
 }
 
-function sign(g: Context, rng: Rng, { width, height, color }: (typeof SIGNS)[number]): void {
-  g.globalAlpha = 0.16;
+/**
+ * Katakana de tubo de neón, sobre una rejilla de 5 de alto (5 de ancho, 6 con el dakuten).
+ * El alargamiento 'ー' se dibuja vertical en los rótulos verticales.
+ */
+const TUBE_GLYPHS: Record<string, readonly string[]> = {
+  ホ: ['..#..', '#####', '..#..', '#.#.#', '..#..'],
+  テ: ['.###.', '.....', '#####', '..#..', '.#...'],
+  ル: ['.#.#.', '.#.#.', '.#.#.', '.#.#.', '#..##'],
+  ラ: ['.###.', '.....', '#####', '....#', '..##.'],
+  メ: ['...#.', '.#.#.', '..#..', '.#.#.', '#....'],
+  ン: ['#....', '.#..#', '....#', '...#.', '###..'],
+  カ: ['.#...', '#####', '.#..#', '.#..#', '#..##'],
+  オ: ['...#.', '#####', '..##.', '.#.#.', '#..#.'],
+  ケ: ['.#...', '.####', '#..#.', '...#.', '..#..'],
+  ク: ['.#...', '.####', '#...#', '...#.', '.##..'],
+  ブ: ['####.#', '...#.#', '...#..', '..#...', '##....'],
+  バ: ['.#.#.#', '.#.#.#', '.#..#.', '#...#.', '#....#'],
+  ー: ['.....', '.....', '#####', '.....', '.....'],
+  '|': ['..#..', '..#..', '..#..', '..#..', '..#..'],
+};
+/** Cada punto de la rejilla ocupa 2x2 píxeles; entre letras quedan 2 (4 en vertical). */
+const TUBE = 2;
+const TUBE_GAP = 2;
+
+/** Mezcla un color '#rrggbb' con blanco: el núcleo encendido del tubo. */
+function whiten(color: string, amount: number): string {
+  const channel = (i: number): number => {
+    const value = parseInt(color.slice(1 + i * 2, 3 + i * 2), 16);
+    return Math.round(value + (255 - value) * amount);
+  };
+  return `rgb(${channel(0)},${channel(1)},${channel(2)})`;
+}
+
+/** Celdas encendidas de cada letra, ya colocadas en vertical u horizontal y centradas en la caja. */
+function tubeCells(
+  text: string,
+  width: number,
+  height: number,
+): { letter: number; x: number; y: number }[] {
+  const vertical = height > width;
+  const glyphs = [...text].map((char) => TUBE_GLYPHS[vertical && char === 'ー' ? '|' : char] ?? []);
+  const wide = (glyph: readonly string[]): number => (glyph[0]?.length ?? 0) * TUBE;
+  const h = 5 * TUBE;
+  const count = glyphs.length;
+  const total = vertical
+    ? count * h + (count - 1) * TUBE_GAP * 2
+    : glyphs.reduce((sum, glyph) => sum + wide(glyph), 0) + (count - 1) * TUBE_GAP;
+  let ox = vertical ? 0 : Math.floor((width - total) / 2);
+  let oy = Math.floor((height - (vertical ? total : h)) / 2);
+  const cells: { letter: number; x: number; y: number }[] = [];
+  glyphs.forEach((glyph, letter) => {
+    const left = vertical ? Math.floor((width - wide(glyph)) / 2) : ox;
+    glyph.forEach((row, y) => {
+      [...row].forEach((bit, x) => {
+        if (bit === '#') cells.push({ letter, x: left + x * TUBE, y: oy + y * TUBE });
+      });
+    });
+    if (vertical) oy += h + TUBE_GAP * 2;
+    else ox += wide(glyph) + TUBE_GAP;
+  });
+  return cells;
+}
+
+/**
+ * Rótulo de neón colgado de una fachada: halo escalonado, caja oscura con soportes, marco de tubo y
+ * letras de tubo con el núcleo más claro. Una letra puede estar fundida.
+ */
+function sign(g: Context, rng: Rng, spec: (typeof SIGNS)[number]): void {
+  const { width, height, color, text, dead } = spec;
+  const p = SIGN_PAD;
+  // Halo: anillos cada vez más tenues alrededor de la caja, en escalones de píxel.
   g.fillStyle = color;
-  g.fillRect(0, 0, width + 12, height + 12);
+  for (let r = p; r >= 1; r--) {
+    g.globalAlpha = 0.035;
+    g.fillRect(p - r, p - r, width + r * 2, height + r * 2);
+  }
   g.globalAlpha = 1;
+  // Soportes que la sujetan a la pared, por detrás de la caja.
+  g.fillStyle = '#05030f';
+  const vertical = height > width;
+  for (const at of [4, (vertical ? height : width) - 6]) {
+    if (vertical) g.fillRect(p - 5, p + at, 5, 2);
+    else g.fillRect(p + at, p - 5, 2, 5);
+  }
+  // Caja: fondo oscuro con un leve reflejo del color y sombra abajo.
   g.fillStyle = '#0b0820';
-  g.fillRect(6, 6, width, height);
-  g.strokeStyle = color;
-  g.strokeRect(6.5, 6.5, width - 1, height - 1);
+  g.fillRect(p, p, width, height);
+  g.globalAlpha = 0.14;
   g.fillStyle = color;
-  for (let y = 10; y < height + 1; y += 8) {
-    g.fillRect(9, y, width - 6, 1);
-    g.fillRect(9 + rng.int(0, width - 8), y, 2, 5);
-    g.fillRect(9, y + 4, rng.int(3, width - 6), 1);
+  g.fillRect(p + 1, p + 1, width - 2, height - 2);
+  g.globalAlpha = 1;
+  g.fillStyle = '#05030f';
+  g.fillRect(p, p + height - 1, width, 1);
+  // Marco de tubo, con las esquinas abiertas como en los rótulos de verdad.
+  g.fillStyle = color;
+  g.fillRect(p + 2, p, width - 4, 1);
+  g.fillRect(p + 2, p + height - 2, width - 4, 1);
+  g.fillRect(p, p + 2, 1, height - 4);
+  g.fillRect(p + width - 1, p + 2, 1, height - 4);
+  // Letras: resplandor del color y tubo casi blanco, como un neón encendido.
+  const cells = tubeCells(text, width, height);
+  const lit = cells.filter((cell) => cell.letter !== dead);
+  g.globalAlpha = 0.3;
+  for (const { x, y } of lit) g.fillRect(p + x - 1, p + y - 1, TUBE + 2, TUBE + 2);
+  g.globalAlpha = 1;
+  g.fillStyle = whiten(color, 0.55);
+  for (const { x, y } of lit) g.fillRect(p + x, p + y, TUBE, TUBE);
+  // La letra fundida: tubo apagado, apenas visible.
+  g.fillStyle = color;
+  g.globalAlpha = 0.22;
+  for (const { x, y, letter } of cells) if (letter === dead) g.fillRect(p + x, p + y, TUBE, TUBE);
+  g.globalAlpha = 1;
+  // Gotas de lluvia que brillan sobre el marco.
+  for (let i = 0; i < 3; i++) {
+    g.fillStyle = whiten(color, 0.85);
+    g.fillRect(p + rng.int(1, width - 2), p + height - 1, 1, 1);
   }
 }
 
@@ -161,198 +275,6 @@ function roof(g: Context): void {
   g.fillRect(792, 280, 2, 60);
   g.fillRect(860, 346, 70, 28);
   g.fillRect(868, 338, 14, 10);
-}
-
-/** Espadachín de espaldas, a contraluz. `sway` mueve los faldones del gabán con el viento. */
-function figure(g: Context, sway: number): void {
-  const body = '#12092b';
-  const shade = '#080418';
-  const rim = '#ff6fa8';
-  const hat = '#0b0620';
-  const blade = '#8ff6ff';
-  const s = sway * 5;
-  const t = sway * 3;
-  const shapes: readonly (readonly [Shape, string])[] = [
-    [
-      [
-        [128, 40],
-        [176, 6],
-        [178, 9],
-        [131, 44],
-      ],
-      blade,
-    ],
-    [
-      [
-        [120, 44],
-        [134, 36],
-        [137, 41],
-        [123, 49],
-      ],
-      rim,
-    ],
-    [
-      [
-        [86, 128],
-        [99, 128],
-        [97, 170],
-        [95, 206],
-        [99, 212],
-        [78, 212],
-        [82, 204],
-        [80, 168],
-      ],
-      body,
-    ],
-    [
-      [
-        [102, 128],
-        [118, 128],
-        [122, 166],
-        [120, 204],
-        [128, 212],
-        [107, 212],
-        [108, 204],
-        [106, 168],
-      ],
-      body,
-    ],
-    [
-      [
-        [100, 44],
-        [122, 52],
-        [130, 72],
-        [126, 120],
-        [132 + t, 158 + t],
-        [112, 150],
-        [96, 160 - t],
-        [84, 150],
-        [60 - t, 168 + s],
-        [34 - s, 164 + s],
-        [12 - s, 174 - s * 1.6],
-        [40, 142],
-        [66, 118],
-        [74, 84],
-        [74, 62],
-        [82, 50],
-      ],
-      body,
-    ],
-    [
-      [
-        [100, 58],
-        [104, 150],
-        [96, 158 - t],
-        [86, 148],
-        [92, 90],
-      ],
-      shade,
-    ],
-    [
-      [
-        [72, 90],
-        [68, 120],
-        [42, 146],
-        [22 - s, 164 - s],
-        [58 - t, 150 + s],
-        [78, 124],
-      ],
-      shade,
-    ],
-    [
-      [
-        [118, 64],
-        [122, 118],
-        [126, 146],
-        [114, 142],
-      ],
-      shade,
-    ],
-    [
-      [
-        [122, 52],
-        [130, 72],
-        [126, 120],
-        [132 + t, 158 + t],
-        [129 + t, 157 + t],
-        [122, 120],
-        [126, 74],
-        [119, 52],
-      ],
-      rim,
-    ],
-    [
-      [
-        [128, 70],
-        [138, 92],
-        [136, 116],
-        [130, 118],
-        [124, 92],
-      ],
-      body,
-    ],
-    [
-      [
-        [136, 90],
-        [138, 92],
-        [136, 116],
-        [133, 117],
-      ],
-      rim,
-    ],
-    [
-      [
-        [88, 40],
-        [114, 40],
-        [114, 52],
-        [88, 52],
-      ],
-      shade,
-    ],
-    [
-      [
-        [101, 18],
-        [144, 46],
-        [130, 49],
-        [72, 49],
-        [58, 46],
-      ],
-      hat,
-    ],
-    [
-      [
-        [101, 18],
-        [144, 46],
-        [130, 49],
-        [112, 49],
-      ],
-      rim,
-    ],
-    [
-      [
-        [101, 20],
-        [96, 49],
-        [86, 49],
-      ],
-      shade,
-    ],
-    [
-      [
-        [86, 84],
-        [126, 78],
-        [126, 83],
-        [86, 89],
-      ],
-      shade,
-    ],
-  ];
-  for (const [shape, color] of shapes) poly(g, shape, color);
-  // Sin bordes suavizados: píxel duro, como el resto de los sprites.
-  const pixels = g.getImageData(0, 0, 200, 220);
-  for (let i = 3; i < pixels.data.length; i += 4) {
-    pixels.data[i] = (pixels.data[i] ?? 0) > 120 ? 255 : 0;
-  }
-  g.putImageData(pixels, 0, 0);
 }
 
 /** Letras propias del título, sobre una rejilla de 10x14. */
@@ -440,14 +362,10 @@ export function createTitleTextures(scene: Phaser.Scene): void {
   );
   paint(TitleTex.roof, width, height, roof);
   SIGNS.forEach((spec, i) => {
-    paint(`${TitleTex.sign}${i}`, spec.width + 12, spec.height + 12, (g) =>
+    paint(`${TitleTex.sign}${i}`, spec.width + SIGN_PAD * 2, spec.height + SIGN_PAD * 2, (g) =>
       sign(g, rng.stream(`rotulo${i}`), spec),
     );
   });
-  for (let i = 0; i < HERO_FRAMES; i++) {
-    const sway = Math.sin((i / HERO_FRAMES) * Math.PI * 2);
-    paint(`${TitleTex.hero}${i}`, 200, 220, (g) => figure(g, sway));
-  }
   paint(TitleTex.logo, 290 * LOGO_SCALE, 124 * LOGO_SCALE, logo);
   paint(TitleTex.veil, ART.left + 330, height, veil);
 }

@@ -22,6 +22,7 @@ export const Tex = {
   forms: 'forms',
   portraits: 'portraits',
   faces: 'faces',
+  titleHeroes: 'titleheroes',
   blackout: 'blackout',
   tiles: 'tiles',
   doors: 'doors',
@@ -72,6 +73,8 @@ export function loadSprites(scene: Phaser.Scene): void {
   load.spritesheet(Tex.forms, path('forms'), { frameWidth: 48, frameHeight: 60 });
   load.spritesheet(Tex.portraits, path('portraits'), { frameWidth: 96, frameHeight: 96 });
   load.spritesheet(Tex.faces, path('faces'), { frameWidth: 64, frameHeight: 64 });
+  // Figuras de la portada (tools/sprites/titleheroes.mjs): una fila por protagonista.
+  load.spritesheet(Tex.titleHeroes, path('titleheroes'), { frameWidth: 200, frameHeight: 220 });
   load.spritesheet(Tex.tiles, path('tiles'), { frameWidth: 32, frameHeight: 32 });
   load.spritesheet(Tex.doors, path('doors'), { frameWidth: 40, frameHeight: 32 });
   load.spritesheet(Tex.props, path('props'), { frameWidth: 40, frameHeight: 64 });
