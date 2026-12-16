@@ -1,4 +1,4 @@
-import { DIFFICULTY, ENEMIES, RUN, type EnemyKind } from '../../data/balance';
+import { DIFFICULTY, ELITE, ENEMIES, RUN, type EnemyKind } from '../../data/balance';
 import { VARIANT_ODDS, VARIANTS_OF, type VariantId } from '../../data/variants';
 import type { Rng } from '../../core/rng';
 import { sectorOf, type RoomNode } from './runGenerator';
@@ -42,7 +42,8 @@ export function buildWaves(
   if (node.kind === 'boss') return { first: [boss], reinforcements: [] };
   if (node.kind !== 'combat' && node.kind !== 'elite') return { first: [], reinforcements: [] };
   const plain = RUN.baseBudget + RUN.budgetPerStep * node.local + RUN.budgetPerSector * node.sector;
-  const base = plain * (DIFFICULTY.budget[node.sector] ?? 1);
+  const harder = node.kind === 'elite' ? ELITE.budget : 1;
+  const base = plain * (DIFFICULTY.budget[node.sector] ?? 1) * harder;
   const budget = hasCamera ? base : base * RUN.noCameraFactor;
   const first: EnemyKind[] =
     node.kind === 'elite'

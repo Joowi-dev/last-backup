@@ -184,7 +184,9 @@ export function bonusOffers(
   rng: Rng,
   run: RunState,
 ): { relics: PricedOffer[]; pets: PricedOffer[] } {
-  const chance = run.node.kind === 'elite' ? 1 : LOOT.relicChance + run.stats.luck * LOOT.relicLuck;
+  // En las élite y en las salas con interferencias el objeto sale siempre.
+  const sure = run.node.kind === 'elite' || run.node.interference !== null;
+  const chance = sure ? 1 : LOOT.relicChance + run.stats.luck * LOOT.relicLuck;
   return {
     relics: rng.chance(chance)
       ? rollRelics(rng, run, 1).map((id) => free({ type: 'relic', id }))
@@ -194,6 +196,26 @@ export function bonusOffers(
         ? rollPets(rng, run, 2).map((id) => free({ type: 'pet', id }))
         : [],
   };
+}
+
+/** Opciones al despejar una sala: se coge solo una. [PROV] */
+export const REWARD_CHOICES = 2;
+
+/**
+ * Junta la recompensa de la sala y lo que sale de más (mascota u objeto) en una sola elección de
+ * `REWARD_CHOICES` opciones (una más con el Catálogo ampliado). Lo de más ocupa una plaza, salvo
+ * en la primera sala (`starter`), que siempre ofrece brazos.
+ */
+export function rewardChoice(
+  main: readonly PricedOffer[],
+  bonus: { relics: readonly PricedOffer[]; pets: readonly PricedOffer[] },
+  catalog: number,
+  starter = false,
+): PricedOffer[] {
+  const size = REWARD_CHOICES + catalog;
+  const extra = starter ? undefined : (bonus.pets[0] ?? bonus.relics[0]);
+  if (extra === undefined) return main.slice(0, size);
+  return [...main.slice(0, size - 1), extra];
 }
 
 /** Abonar un trozo de la deuda, si queda algo. */

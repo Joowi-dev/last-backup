@@ -62,7 +62,7 @@ export const COMBAT_LAYOUTS: readonly RoomLayout[] = [
     id: 'combat_03',
     name: 'Control de acceso',
     map: [
-      '############c###########',
+      '##########c#############',
       '#......................#',
       '#...e..............e...#',
       '#......................#',
@@ -146,7 +146,7 @@ export const COMBAT_LAYOUTS: readonly RoomLayout[] = [
     id: 'combat_07',
     name: 'Línea de montaje',
     map: [
-      '#######c################',
+      '###c####################',
       '#......................#',
       '#.e..................e.#',
       '#..ooooooo....ooooooo..#',
@@ -251,7 +251,7 @@ export const COMBAT_LAYOUTS: readonly RoomLayout[] = [
     id: 'combat_12',
     name: 'Archivo',
     map: [
-      '################c#######',
+      '####################c###',
       '#......................#',
       '#..e.....e....e.....e..#',
       '#......................#',
@@ -428,7 +428,7 @@ export const DOCK_LAYOUTS: readonly RoomLayout[] = [
     id: 'dock_05',
     name: 'Dique seco',
     map: [
-      '###########c############',
+      '##########c#############',
       '#......................#',
       '#.e..................e.#',
       '#......................#',
@@ -491,7 +491,7 @@ export const DOCK_LAYOUTS: readonly RoomLayout[] = [
     id: 'dock_08',
     name: 'Barrio de chabolas',
     map: [
-      '#################c######',
+      '####################c###',
       '#......................#',
       '#..e.......e........e..#',
       '#....###.......###.....#',
@@ -537,7 +537,7 @@ export const STREET_LAYOUTS: readonly RoomLayout[] = [
     id: 'street_02',
     name: 'Control policial',
     map: [
-      '############c###########',
+      '##########c#############',
       '#......................#',
       '#..e......e..e......e..#',
       '#......................#',
@@ -642,7 +642,7 @@ export const STREET_LAYOUTS: readonly RoomLayout[] = [
     id: 'street_07',
     name: 'Cruce cortado',
     map: [
-      '#####c##################',
+      '###c####################',
       '#......................#',
       '#.......e......e.......#',
       '#.#####..........#####.#',

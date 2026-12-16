@@ -16,6 +16,7 @@ import { describeOffer } from '../systems/run/offers';
 import type { RunState } from '../systems/run/RunState';
 import { uiZoom } from '../core/viewport';
 import { AbilityBar } from '../ui/abilityBar';
+import { NoticeBanner } from '../ui/noticeBanner';
 import { PausePanel, type PauseAction, type PauseView } from '../ui/pausePanel';
 import { onViewport, sharpenTexts } from '../ui/viewport';
 import { BossIntro } from '../ui/bossIntro';
@@ -93,6 +94,7 @@ export class HudScene extends Phaser.Scene {
   private portrait!: Phaser.GameObjects.Image;
   private prompt!: Phaser.GameObjects.Text;
   private notice!: Phaser.GameObjects.Text;
+  private noticeBanner!: NoticeBanner;
   private bossText!: Phaser.GameObjects.Text;
   private levelText!: Phaser.GameObjects.Text;
   private pausePanel!: PausePanel;
@@ -134,7 +136,9 @@ export class HudScene extends Phaser.Scene {
     });
     this.levelText = label(this, 0, 16, '', { align: 'right', size: 9, color: '#8f95c4' });
     this.levelText.setOrigin(1, 0.5);
-    this.notice = label(this, this.w / 2, 64, '', { align: 'center', size: 14 });
+    this.noticeBanner = new NoticeBanner(this, 3);
+    // Debajo de la barra del jefe, para que la franja no la tape.
+    this.notice = label(this, this.w / 2, 72, '', { align: 'center', size: 14 }).setDepth(4);
     this.notice.setWordWrapWidth(PROMPT_WIDTH);
     // Con fondo, para que se lea aunque caiga encima de los carteles de la sala.
     this.prompt = label(this, this.w / 2, this.h - 52, '', { align: 'center', size: 11 })
@@ -153,6 +157,7 @@ export class HudScene extends Phaser.Scene {
     const onNotice = (text: string, danger: boolean): void => {
       this.notice.setText(text).setColor(danger ? '#ffe14d' : '#e8fbff');
       this.noticeMs = NOTICE_MS;
+      this.noticeBanner.start(danger ? Palette.magenta : Palette.cyan);
     };
     const onHurt = (): void => {
       this.hurtMs = 260;
@@ -197,7 +202,7 @@ export class HudScene extends Phaser.Scene {
     this.buildText.setPosition(this.w - 6, this.h - 26);
     this.ruleText.setPosition(this.w / 2, 36);
     this.bossText.setPosition(this.w / 2, 35);
-    this.notice.setPosition(this.w / 2, 64);
+    this.notice.setPosition(this.w / 2, 72);
     this.prompt.setPosition(this.w / 2, this.h - 52);
     sharpenTexts(this, zoom);
   }
@@ -208,7 +213,9 @@ export class HudScene extends Phaser.Scene {
       this.noticeMs = Math.max(0, this.noticeMs - delta);
       this.hurtMs = Math.max(0, this.hurtMs - delta);
     }
-    this.notice.setVisible(!paused).setAlpha(Math.min(1, this.noticeMs / 400));
+    const noticeAlpha = Math.min(1, this.noticeMs / 400);
+    this.notice.setVisible(!paused).setAlpha(noticeAlpha);
+    this.noticeBanner.draw(paused ? 0 : delta, this.notice, noticeAlpha, this.w);
     if (!paused) this.bossIntro.update(delta, this.w, this.h);
     const g = this.g;
     g.clear();
@@ -258,12 +265,16 @@ export class HudScene extends Phaser.Scene {
       .setText(rule === null ? '' : `${rule.name}: ${rule.text.toLowerCase()}`)
       .setAlpha(blink ? 1 : 0.6);
 
-    const { boss } = world;
+    // El jefe, o el minijefe de una sala élite, llevan barra de vida arriba.
+    const boss = world.boss ?? world.miniboss;
     this.bossText.setVisible(boss !== undefined);
     if (boss !== undefined) {
-      this.bossText.setText(ENEMIES[boss.kind].name);
+      const name = ENEMIES[boss.kind].name;
+      paint(this.bossText, boss.miniboss ? '#c05cff' : '#ff5d73');
+      this.bossText.setText(boss.miniboss ? `MINIJEFE · ${name.toUpperCase()}` : name);
       g.fillStyle(0x07061a, 0.8).fillRect(this.w / 2 - 141, 48, 282, 8);
-      g.fillStyle(0xff2b4d).fillRect(this.w / 2 - 140, 49, (280 * boss.hp) / boss.maxHp, 6);
+      g.fillStyle(boss.miniboss ? 0xc05cff : 0xff2b4d);
+      g.fillRect(this.w / 2 - 140, 49, (280 * boss.hp) / boss.maxHp, 6);
       g.fillStyle(0xffffff).fillRect(this.w / 2, 48, 1, 8);
     }
 

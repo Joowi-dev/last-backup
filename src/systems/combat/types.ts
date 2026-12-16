@@ -76,6 +76,8 @@ export interface Enemy {
   slowMs: number;
   /** Cobrador de Halcyon. */
   collector: boolean;
+  /** Líder de una sala élite: más vida y barra propia. */
+  miniboss: boolean;
   /** Eco de un personaje: se pinta con su cuerpo. */
   echo: HeroId | null;
 }

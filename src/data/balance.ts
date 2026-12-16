@@ -1362,6 +1362,12 @@ export const ALLY_SHOT_DAMAGE = 2;
 /** Multiplica todo el daño que hacen los enemigos y sus peligros (no el sobrecalentamiento). [PROV] */
 export const ENEMY_DAMAGE = 2;
 
+/**
+ * Salas élite: oleada más grande, enemigos con más vida y un minijefe (el enemigo de élite del
+ * nivel) con mucha más vida y su propia barra. [PROV]
+ */
+export const ELITE = { budget: 1.2, hp: 1.3, leaderHp: 3 } as const;
+
 /** Multiplica el tamaño de las oleadas en cada nivel. [PROV] */
 export const DIFFICULTY = { budget: [1.15, 1.5, 1.9] } as const;
 

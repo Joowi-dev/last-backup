@@ -28,7 +28,7 @@ export interface UpgradeDef {
 
 export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
   stash: { name: 'Fondo de emergencia', text: 'Empiezas con 15 créditos más', costs: [8, 14, 22] },
-  catalog: { name: 'Catálogo ampliado', text: 'Las salas ofrecen 3 implantes, no 2', costs: [24] },
+  catalog: { name: 'Catálogo ampliado', text: 'Las salas ofrecen 3 opciones, no 2', costs: [24] },
   reinforced: { name: 'Copia reforzada', text: '+1 de integridad máxima', costs: [30] },
 };
 

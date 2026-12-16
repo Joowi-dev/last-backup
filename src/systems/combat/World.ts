@@ -21,6 +21,7 @@ import {
 import {
   ALLY_SHOT_DAMAGE,
   TACTICS,
+  ELITE,
   ENEMIES,
   HACK,
   HAZARDS,
@@ -44,6 +45,7 @@ import { INTERFERENCES, type InterferenceDef } from '../../data/interferences';
 import { SECTORS, hpIn } from '../../data/sectors';
 import { VARIANT_ODDS, VARIANTS, VOLATILE, type VariantId } from '../../data/variants';
 import type { Rng } from '../../core/rng';
+import { sectorOf } from '../rooms/runGenerator';
 import { BEHAVIORS } from '../../behaviors';
 import {
   chargesOf,
@@ -65,6 +67,7 @@ import {
   bonusOffers,
   DEBT,
   rewardOffers,
+  rewardChoice,
   roomOffers,
   type PricedOffer,
 } from '../run/offers';
@@ -92,7 +95,11 @@ const VISIBILITY_MS = 80;
 /** Vida de una bala enemiga sin alcance propio: cruza cualquier sala. */
 const ENEMY_BULLET_MS = 4000;
 /** Columnas de las puertas según el número de salidas. */
-const DOOR_COLUMNS: Record<number, readonly number[]> = { 1: [12], 2: [8, 15], 3: [6, 12, 17] };
+export const DOOR_COLUMNS: Record<number, readonly number[]> = {
+  1: [12],
+  2: [8, 15],
+  3: [6, 12, 17],
+};
 const DEG = Math.PI / 180;
 /** Apertura entre las balas añadidas del Cañón dividido. */
 const FAN = 7 * DEG;
@@ -200,6 +207,7 @@ export class World {
   private clock = 0;
   private nextId = 1;
   private reinforcementMs: number | null = null;
+  private minibossSpawned = false;
   private victoryMs: number | null = null;
   private visibilityMs = 0;
   private readonly interference: InterferenceDef | null;
@@ -282,6 +290,11 @@ export class World {
   /** Regla cambiada por la interferencia de la sala; se acaba al despejarla. */
   get rule(): InterferenceDef | null {
     return this.cleared ? null : this.interference;
+  }
+
+  /** Líder de la sala élite, mientras siga vivo. */
+  get miniboss(): Enemy | undefined {
+    return this.enemies.find((e) => e.miniboss && e.hp > 0);
   }
 
   get boss(): Enemy | undefined {
@@ -1500,22 +1513,36 @@ export class World {
       const variant = rollVariant(this.variantRng, kind, this.run.node);
       if (ENEMIES[kind].fixed === true) {
         const spot = turrets.pop();
-        if (spot !== undefined) this.spawn(kind, spot, false, variant);
+        if (spot !== undefined) this.spawn(kind, spot, false, variant, true);
         continue;
       }
       // Si hay más enemigos que puntos, comparten punto: la separación los aparta.
       const base = ground[used % ground.length] as Point;
       const offset = used < ground.length ? 0 : 1;
-      this.spawn(kind, { x: base.x + offset, y: base.y + offset }, false, variant);
+      this.spawn(kind, { x: base.x + offset, y: base.y + offset }, false, variant, true);
       used += 1;
     }
   }
 
-  spawn(kind: EnemyKind, at: Point, escort = false, variant: VariantId | null = null): Enemy {
+  /** `fromWave`: sale en una oleada de la sala (en las élite, aguanta más). */
+  spawn(
+    kind: EnemyKind,
+    at: Point,
+    escort = false,
+    variant: VariantId | null = null,
+    fromWave = false,
+  ): Enemy {
     const def = ENEMIES[kind];
     const traits = variant === null ? null : VARIANTS[variant];
     // Cada nivel los hace más duros, porque se llega con más implantes; al jefe no le afecta.
-    const base = hpIn(kind, this.run.node.sector);
+    // En las élite todos aguantan más, y el primero del tipo de élite es el minijefe (solo uno
+    // por sala, aunque luego lleguen refuerzos).
+    const elite = fromWave && this.run.node.kind === 'elite';
+    const leader =
+      elite && !this.minibossSpawned && kind === sectorOf(this.run.node).elite && !def.fixed;
+    if (leader) this.minibossSpawned = true;
+    const hardy = elite ? ELITE.hp * (leader ? ELITE.leaderHp : 1) : 1;
+    const base = hpIn(kind, this.run.node.sector) * hardy;
     const hp = base * (traits?.hp ?? 1);
     const shield = base * (traits?.shield ?? 0);
     const enemy: Enemy = {
@@ -1557,6 +1584,7 @@ export class World {
       poisonDps: 0,
       slowMs: 0,
       collector: false,
+      miniboss: leader,
       echo: null,
     };
     const { welcome } = this.run.stats;
@@ -2323,15 +2351,15 @@ export class World {
     if (run.node.reward !== null) {
       const rng = run.rng.stream(`reward_${run.node.id}`);
       const { reward, interference } = run.node;
-      const groups =
-        interference === null ? [rewardOffers(rng, run, reward)] : doubleOffers(rng, run, reward);
-      groups.forEach((offers, i) => {
-        const y = this.grid.height * (groups.length > 1 ? 0.36 + 0.3 * i : 0.5);
-        this.placeOffers(offers, true, y, `choice${i}`);
-      });
+      // Con interferencia: curas, créditos y fragmentos dobles, y el objeto sale seguro.
+      const doubled = interference !== null && reward !== 'implant' && reward !== 'weapon';
+      const main = doubled
+        ? (doubleOffers(rng, run, reward)[0] ?? [])
+        : rewardOffers(rng, run, reward);
       const bonus = bonusOffers(run.rng.stream(`bonus_${run.node.id}`), run);
-      this.placeOffers(bonus.relics, false, this.grid.height * 0.74);
-      this.placeOffers(bonus.pets, true, this.grid.height * 0.24, 'pets');
+      const starter = reward === 'implant' && run.node.step === 0;
+      const choice = rewardChoice(main, bonus, run.setup.catalog, starter);
+      this.placeOffers(choice, true, this.grid.height * 0.5);
     }
     this.events.push({ type: 'clear' });
   }
