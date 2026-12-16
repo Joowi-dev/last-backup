@@ -97,6 +97,14 @@ const DEG = Math.PI / 180;
 /** Apertura entre las balas añadidas del Cañón dividido. */
 const FAN = 7 * DEG;
 
+/** Un tramo recto del rayo de la Lente de descarga. */
+interface BeamSegment {
+  x: number;
+  y: number;
+  toX: number;
+  toY: number;
+}
+
 /** Distancia de un punto al tramo a-b. */
 function segmentDistance(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
@@ -118,6 +126,10 @@ const ECHO_HP = 6;
 const BLAST_RADIUS = 36;
 /** Transformaciones y objetos que actúan solos. [PROV] */
 const PERK = {
+  /** Esquirlas de la Bala fragmentaria: fracción del daño, vida y velocidad (las del rayo). */
+  splitDamage: 0.4,
+  splitMs: 220,
+  splitSpeed: 420,
   shellRadius: 44,
   shellDamage: 1.5,
   hitBlast: 0.6,
@@ -679,33 +691,214 @@ export class World {
     // Con menos munición de la que cuesta, el rayo sale más flojo.
     const fuel = carried.ammo === null ? 1 : Math.min(carried.ammo, BEAM.ammo) / BEAM.ammo;
     if (carried.ammo !== null) carried.ammo = Math.max(0, carried.ammo - BEAM.ammo);
-    const crit = this.rng.chance(run.stats.critChance);
-    const shots = (BEAM.chargeMs / def.intervalMs) * (def.pellets + run.stats.extraPellets);
-    const damage =
+    const { stats } = run;
+    const crit = this.rng.chance(stats.critChance);
+    // Lo que harían en ese tiempo las balas de un perdigón; el rayo central lleva los del arma.
+    const perPellet =
       this.shotDamage() *
-      shots *
+      (BEAM.chargeMs / def.intervalMs) *
       BEAM.efficiency *
-      run.stats.beam *
+      stats.beam *
       charge *
       fuel *
       (crit ? PLAYER.critMultiplier : 1);
-    const { x, y, aim } = player;
-    const length = this.grid.raycast(x, y, aim, BEAM.length);
-    const width = BEAM.width * (0.6 + 0.4 * charge);
-    const push = BEAM.knockback * run.stats.knockback;
-    this.lineHit(x, y, aim, length, width, damage, push, true);
+    const width = BEAM.width * (0.6 + 0.4 * charge) * stats.bulletSize;
+    const push = BEAM.knockback * stats.knockback;
+    const forward = def.pellets + stats.extraPellets;
     this.shots += 1;
-    const { shellEvery } = run.stats;
-    if (shellEvery > 0 && this.shots % shellEvery === 0) {
-      const end = this.muzzle(this.player, aim, length);
-      this.shell(end, damage);
+    // Las mismas sinergias que las balas: perdigones extra en abanico, disparo trasero, rebotes,
+    // alcance, tamaño, atravesar paredes, ida y vuelta, crecer con la distancia y esquirlas.
+    for (let i = def.pellets - 1; i < forward + stats.backShot; i++) {
+      const extra = i - def.pellets + 1;
+      const back = i >= forward;
+      const fan = back || extra <= 0 ? 0 : Math.ceil(extra / 2) * FAN * (extra % 2 === 0 ? -1 : 1);
+      const angle = this.beamAim(player.aim + (back ? Math.PI : 0) + fan);
+      const damage = perPellet * (i === def.pellets - 1 ? def.pellets : 1);
+      const path = this.beamPath(player, angle, (def.bounces ?? 0) + stats.bounces, width);
+      const speed = def.bulletSpeed * stats.bulletSpeed;
+      const reach = this.beamStrike(path, width, damage, push, speed, 0, 0);
+      if (stats.boomerang > 0) {
+        // De vuelta sigue contando recorrido y rebotes, como una bala que vuelve.
+        const home = [...path]
+          .reverse()
+          .map((seg) => ({ x: seg.toX, y: seg.toY, toX: seg.x, toY: seg.y }));
+        this.beamStrike(home, width, damage, push, speed, reach, path.length - 1);
+      }
+      const last = path[path.length - 1];
+      if (
+        i === def.pellets - 1 &&
+        last !== undefined &&
+        stats.shellEvery > 0 &&
+        this.shots % stats.shellEvery === 0
+      ) {
+        // El obús cae al final del rayo, sin salirse de la sala, y lleva el daño de todos los rayos.
+        const lastAngle = Math.atan2(last.toY - last.y, last.toX - last.x);
+        const lastLength = Math.hypot(last.toX - last.x, last.toY - last.y);
+        this.shell(this.muzzle(last, lastAngle, lastLength), perPellet * forward);
+      }
+      // Solo el primer tramo del disparo suena y hace temblar la pantalla.
+      path.forEach((seg, n) =>
+        this.events.push({ type: 'beam', ...seg, quiet: n > 0 || i > def.pellets - 1 }),
+      );
     }
-    const dx = Math.cos(aim);
-    const dy = Math.sin(aim);
-    this.events.push({ type: 'beam', x, y, toX: x + dx * length, toY: y + dy * length });
     // El rayo calienta como los disparos que sustituye.
     if (def.heat !== undefined) {
       this.addHeat(def.heat * (BEAM.chargeMs / def.intervalMs) * charge * run.stats.weaponHeat);
+    }
+  }
+
+  /** Con la Aguja imantada el rayo se tuerce hacia el enemigo visible más cercano a la mira. */
+  private beamAim(angle: number): number {
+    if (this.run.stats.homing <= 0) return angle;
+    const { player } = this;
+    let best = BEAM.homingDeg * DEG;
+    let aim = angle;
+    for (const enemy of this.hostiles) {
+      if (enemy.spawnMs > 0 || !this.grid.hasLineOfSight(player, enemy)) continue;
+      const toward = Math.atan2(enemy.y - player.y, enemy.x - player.x);
+      const gap = Math.abs(Math.atan2(Math.sin(toward - angle), Math.cos(toward - angle)));
+      if (gap >= best) continue;
+      best = gap;
+      aim = toward;
+    }
+    return aim;
+  }
+
+  /** Tramos del rayo: rebota en las paredes como las balas, o las atraviesa con fase. */
+  private beamPath(from: Point, angle: number, bounces: number, width: number): BeamSegment[] {
+    const { grid, run } = this;
+    const segments: BeamSegment[] = [];
+    // Para la Bala sabueso: no vuelve a buscar a quien ya ha atravesado.
+    const crossed = new Set<number>();
+    let left = BEAM.length * run.stats.range;
+    let { x, y } = from;
+    let dx = Math.cos(angle);
+    let dy = Math.sin(angle);
+    for (let n = 0; n <= bounces && left > 1; n++) {
+      if (run.stats.wallPierce > 0) {
+        segments.push({ x, y, toX: x + dx * left, toY: y + dy * left });
+        break;
+      }
+      const free = grid.raycast(x, y, Math.atan2(dy, dx), left);
+      const toX = x + dx * free;
+      const toY = y + dy * free;
+      segments.push({ x, y, toX, toY });
+      for (const enemy of this.enemies)
+        if (this.inBeam(enemy, { x, y, toX, toY }, width)) crossed.add(enemy.id);
+      left -= free;
+      if (left <= 1 || n === bounces) break;
+      // Se refleja el eje por el que ha entrado en la pared, como en bounce().
+      const backX = toX - dx * 4;
+      const backY = toY - dy * 4;
+      const sideways = grid.isOpaqueAt(toX, backY);
+      const vertical = grid.isOpaqueAt(backX, toY);
+      if (sideways || !vertical) dx = -dx;
+      if (vertical || !sideways) dy = -dy;
+      x = backX;
+      y = backY;
+      // La Bala sabueso: tras rebotar sale hacia el enemigo visible más cercano.
+      const prey = run.stats.bounceSeek > 0 ? this.nearestVisible({ x, y }, crossed) : null;
+      if (prey !== null) {
+        const toward = Math.atan2(prey.y - y, prey.x - x);
+        dx = Math.cos(toward);
+        dy = Math.sin(toward);
+      }
+    }
+    return segments;
+  }
+
+  private nearestVisible(from: Point, skip: ReadonlySet<number>): Enemy | null {
+    let best: Enemy | null = null;
+    let distance = Infinity;
+    for (const enemy of this.hostiles) {
+      const d = Math.hypot(enemy.x - from.x, enemy.y - from.y);
+      if (enemy.spawnMs > 0 || skip.has(enemy.id) || d >= distance) continue;
+      if (!this.grid.hasLineOfSight(from, enemy)) continue;
+      best = enemy;
+      distance = d;
+    }
+    return best;
+  }
+
+  /** Golpea una vez a cada enemigo que toca el rayo entero y aplica los efectos de impacto. */
+  private beamStrike(
+    path: readonly BeamSegment[],
+    width: number,
+    damage: number,
+    knockback: number,
+    speed: number,
+    startTravelled: number,
+    startBounces: number,
+  ): number {
+    const hit = new Set<number>();
+    const { growth, bounceDamage, splitShot } = this.run.stats;
+    let travelled = startTravelled;
+    path.forEach((seg, n) => {
+      const length = Math.hypot(seg.toX - seg.x, seg.toY - seg.y);
+      const angle = Math.atan2(seg.toY - seg.y, seg.toX - seg.x);
+      const bounced = (1 + bounceDamage) ** (startBounces + n);
+      for (const enemy of [...this.enemies]) {
+        if (hit.has(enemy.id) || enemy.hp <= 0 || enemy.spawnMs > 0 || enemy.allyMs > 0) continue;
+        const along = this.inBeam(enemy, seg, width);
+        if (along === null) continue;
+        hit.add(enemy.id);
+        // El Acelerador: gana daño como lo ganaría una bala en ese recorrido.
+        const flightMs = ((travelled + along) / Math.max(1, speed)) * 1000;
+        const grown = growth > 0 ? 1 + (growth * flightMs) / 4000 : 1;
+        const base = damage * bounced * grown;
+        const intact = enemy.hp >= enemy.maxHp && enemy.shield >= enemy.maxShield;
+        const bonus = intact ? 1 + this.run.stats.firstStrike : 1;
+        this.damageEnemy(enemy, base * bonus, angle, knockback, false);
+        this.onImpact(enemy, base, angle);
+        if (splitShot > 0) this.shardsFrom(enemy, angle, base);
+      }
+      travelled += length;
+    });
+    return travelled;
+  }
+
+  /** Distancia a lo largo del tramo a la que el rayo toca al enemigo, o `null` si no lo toca. */
+  private inBeam(enemy: Enemy, seg: BeamSegment, width: number): number | null {
+    const length = Math.hypot(seg.toX - seg.x, seg.toY - seg.y);
+    const angle = Math.atan2(seg.toY - seg.y, seg.toX - seg.x);
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const along = (enemy.x - seg.x) * dx + (enemy.y - seg.y) * dy;
+    const across = Math.abs((enemy.y - seg.y) * dx - (enemy.x - seg.x) * dy);
+    const size = ENEMIES[enemy.kind].radius;
+    return along < 0 || along > length + size || across > width / 2 + size ? null : along;
+  }
+
+  /** Esquirlas de la Bala fragmentaria saliendo de un enemigo alcanzado por el rayo. */
+  private shardsFrom(enemy: Enemy, angle: number, damage: number): void {
+    const speed = PERK.splitSpeed;
+    for (const side of [-1, 1]) {
+      const turned = angle + (side * Math.PI) / 2;
+      this.addBullet({
+        x: enemy.x,
+        y: enemy.y,
+        fromX: enemy.x,
+        fromY: enemy.y,
+        vx: Math.cos(turned) * speed,
+        vy: Math.sin(turned) * speed,
+        radius: 2,
+        damage: damage * PERK.splitDamage,
+        knockback: 0,
+        lifeMs: PERK.splitMs,
+        turnAt: 0,
+        friendly: true,
+        crit: false,
+        color: WEAPONS[this.run.weapon.id].color,
+        pierce: 0,
+        hit: [enemy.id],
+        bounces: 0,
+        homing: 0,
+        ghost: false,
+        hook: 0,
+        shell: false,
+        wave: 0,
+        pet: true,
+      });
     }
   }
 
@@ -1790,8 +1983,8 @@ export class World {
         vx: Math.cos(turned) * speed,
         vy: Math.sin(turned) * speed,
         radius: 2,
-        damage: source.damage * 0.4,
-        lifeMs: 220,
+        damage: source.damage * PERK.splitDamage,
+        lifeMs: PERK.splitMs,
         turnAt: 0,
         pierce: 0,
         hit: [enemy.id],

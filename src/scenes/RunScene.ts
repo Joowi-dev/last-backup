@@ -867,9 +867,10 @@ export class RunScene extends Phaser.Scene implements RunView {
           }
           break;
         case 'beam':
-          sfx.play('shock');
           this.beams.push({ ...event, ms: 200 });
           this.burst(event.toX, event.toY - BULLET_RISE, 14, 0x9dfcff);
+          if (event.quiet === true) break;
+          sfx.play('shock');
           this.shake(120, FX.shakeExplosion);
           break;
         case 'zap':

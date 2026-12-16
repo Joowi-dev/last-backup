@@ -115,6 +115,8 @@ export const BEAM = {
   width: 14,
   knockback: 120,
   ammo: 3,
+  /** Con la Aguja imantada se tuerce hacia el enemigo que quede a menos de estos grados. */
+  homingDeg: 25,
 } as const;
 
 export const CAMO = { ms: 4000, ambushMultiplier: 3 } as const;

@@ -292,7 +292,8 @@ export type WorldEvent =
     }
   | { type: 'launch' }
   | { type: 'zap'; x: number; y: number; toX: number; toY: number }
-  | { type: 'beam'; x: number; y: number; toX: number; toY: number }
+  /** `quiet`: tramos extra del mismo disparo, que no suenan ni sacuden la pantalla. */
+  | { type: 'beam'; x: number; y: number; toX: number; toY: number; quiet?: boolean }
   | { type: 'beamReady' }
   | { type: 'overcharge' }
   | { type: 'shock'; x: number; y: number; radius: number }
