@@ -184,8 +184,8 @@ export function bonusOffers(
   rng: Rng,
   run: RunState,
 ): { relics: PricedOffer[]; pets: PricedOffer[] } {
-  // En las élite y en las salas con interferencias el objeto sale siempre.
-  const sure = run.node.kind === 'elite' || run.node.interference !== null;
+  // En las salas con interferencias el objeto sale siempre (las élite tienen su propia elección).
+  const sure = run.node.interference !== null;
   const chance = sure ? 1 : LOOT.relicChance + run.stats.luck * LOOT.relicLuck;
   return {
     relics: rng.chance(chance)
@@ -216,6 +216,11 @@ export function rewardChoice(
   const extra = starter ? undefined : (bonus.pets[0] ?? bonus.relics[0]);
   if (extra === undefined) return main.slice(0, size);
   return [...main.slice(0, size - 1), extra];
+}
+
+/** Segunda elección de las salas élite: dos objetos, se coge uno. */
+export function eliteRelics(rng: Rng, run: RunState): RelicId[] {
+  return rollRelics(rng, run, REWARD_CHOICES);
 }
 
 /** Abonar un trozo de la deuda, si queda algo. */

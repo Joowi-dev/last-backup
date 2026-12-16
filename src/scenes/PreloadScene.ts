@@ -4,6 +4,7 @@ import { generateSeed } from '../core/rng';
 import { createTextures, loadSprites } from '../systems/fx/textures';
 import { readDebugParams } from './sceneHelpers';
 import { fitMenu } from '../ui/viewport';
+import { FONT_FAMILY, FONT_FILE } from '../ui/widgets';
 import type { RunSceneData } from './RunScene';
 
 const BAR_WIDTH = 240;
@@ -21,6 +22,7 @@ export class PreloadScene extends Phaser.Scene {
     this.load.setBaseURL(import.meta.env.BASE_URL);
 
     loadSprites(this);
+    this.load.font(FONT_FAMILY, FONT_FILE, 'truetype');
     fitMenu(this);
 
     const x = (GAME_WIDTH - BAR_WIDTH) / 2;

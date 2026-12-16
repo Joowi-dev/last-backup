@@ -98,9 +98,9 @@ export class SelectScene extends Phaser.Scene {
     this.passiveName = label(this, TEXT.x, top + 116, '', { size: 12 });
     this.weaponText = label(this, TEXT.x, top + 96, '', { size: 10, color: '#ffe14d' });
     this.passiveText = label(this, TEXT.x, top + 133, '', { size: 10, color: '#ffffff' });
-    for (const text of [this.loreText, this.passiveText]) {
-      text.setWordWrapWidth(TEXT.width).setLineSpacing(3);
-    }
+    // Sin interlineado extra en la historia: las de cuatro líneas no llegan al arma de serie.
+    this.loreText.setWordWrapWidth(TEXT.width).setLineSpacing(0);
+    this.passiveText.setWordWrapWidth(TEXT.width).setLineSpacing(3);
 
     label(this, BUTTON.x, BUTTON.y - 7, 'EMPEZAR (Enter)', { align: 'center', size: 11 });
     this.button(BUTTON.x, BUTTON.y, BUTTON.width, BUTTON.height, () => this.startRun());

@@ -129,7 +129,7 @@ Se eligen en un menú antes de la partida (historia, pasiva y retrato). Cada uno
 
 ### 6.7 Objetos, mascotas, sinergias y transformaciones
 - **Objetos** (105, `src/data/relics.ts`): pasivos que se acumulan sin ocupar ranura. Tras una élite o una sala con interferencia siempre sale uno; tras otras salas, a veces. El mercado vende dos.
-- **Recompensa al despejar una sala:** siempre una sola elección de 2 opciones (3 con el Catálogo ampliado). El objeto o la mascota que salgan de más ocupan una de esas plazas. La primera sala de cada nivel ofrece solo brazos.
+- **Recompensa al despejar una sala:** una sola elección de 2 opciones (3 con el Catálogo ampliado). En las élite, dos elecciones: implantes (2, o 3 con el Catálogo) y objetos (2). El objeto o la mascota que salgan de más ocupan una de esas plazas. La primera sala de cada nivel ofrece solo brazos.
 - **Mascotas** (9, `src/data/pets.ts`): hasta seis a la vez. En la segunda sala de cada nivel se elige una; el mercado vende otra.
 - **Sinergias** (30, `src/data/synergies.ts`): dos piezas concretas a la vez dan un efecto propio. La oferta avisa si completa una y esas piezas salen más.
 - **Transformaciones** (7): tres objetos de la misma familia (o tres mascotas) transforman al personaje, con un accesorio visible sobre el sprite: Arsenal andante, Laboratorio ambulante, Cuerpo eléctrico, Rey de la chatarra, Carnicería, Fantasma de carretera y Jefe de la manada.
@@ -161,7 +161,7 @@ Cada jefe tiene una presentación animada al entrar en su sala, con ilustración
 ### 6.10 Salas
 - Salas diseñadas a mano como texto en `src/data/rooms.ts` (no en Tiled); el generador las combina con la semilla.
 - Tipos: combate, élite, mercado (atiende **La Costurera**, anciana de brazos quirúrgicos), clínica (1 de 3 implantes), terminal (eventos, contratos y abono de deuda), descanso, secreta y jefe. De la sala 3 a la 8 de cada nivel hay siempre una opción fija: clínica, élite, mercado, terminal, élite, descanso.
-- **Élite:** oleada un 20 % mayor, enemigos con un 30 % más de vida y un minijefe (el enemigo de élite del nivel) con el triple, y barra de vida propia arriba. Valores provisionales (`ELITE` en `src/data/balance.ts`).
+- **Élite:** premio doble (una elección de 2 implantes y otra de 2 objetos, más un fragmento). Oleada un 20 % mayor, enemigos con un 30 % más de vida y un minijefe (el enemigo de élite del nivel) con el triple, y barra de vida propia arriba. Valores provisionales (`ELITE` en `src/data/balance.ts`).
 - **Cámaras de refuerzos:** van en la pared de arriba entre las puertas o en los laterales, nunca junto a una puerta.
 - **Interferencias:** una regla cambia hasta limpiar la sala (apagón, horno, cristal…) a cambio de mejor recompensa: curas, créditos y fragmentos dobles, y un objeto seguro entre las opciones. Como mucho una por paso y siempre con otra puerta (`src/data/interferences.ts`).
 - **Visión:** lo que queda tras una pared respecto al personaje se oscurece.

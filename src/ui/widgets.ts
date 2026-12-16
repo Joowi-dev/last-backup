@@ -25,6 +25,12 @@ export const ICON_COLORS: Record<IconName, number> = {
   boss: 0xff2b4d,
 };
 
+/** Fuente de todo el texto: VT323 (OFL, docs/CREDITS.md), cargada en PreloadScene. */
+export const FONT_FAMILY = 'VT323';
+export const FONT_FILE = 'assets/fonts/VT323-Regular.ttf';
+/** VT323 es más pequeña que una monoespaciada normal al mismo tamaño: se agranda para igualarla. */
+const FONT_SCALE = 1.35;
+
 export function label(
   scene: Phaser.Scene,
   x: number,
@@ -34,8 +40,8 @@ export function label(
 ): Phaser.GameObjects.Text {
   const { size = 10, color = '#c9d4ff', align = 'left' } = options;
   const object = scene.add.text(x, y, text, {
-    fontFamily: 'Consolas, "DejaVu Sans Mono", monospace',
-    fontSize: `${size}px`,
+    fontFamily: `"${FONT_FAMILY}", Consolas, monospace`,
+    fontSize: `${Math.round(size * FONT_SCALE)}px`,
     color,
     align,
     stroke: '#07061a',

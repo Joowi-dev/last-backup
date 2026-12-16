@@ -68,6 +68,8 @@ import {
   DEBT,
   rewardOffers,
   rewardChoice,
+  eliteRelics,
+  REWARD_CHOICES,
   roomOffers,
   type PricedOffer,
 } from '../run/offers';
@@ -2356,10 +2358,22 @@ export class World {
       const main = doubled
         ? (doubleOffers(rng, run, reward)[0] ?? [])
         : rewardOffers(rng, run, reward);
-      const bonus = bonusOffers(run.rng.stream(`bonus_${run.node.id}`), run);
-      const starter = reward === 'implant' && run.node.step === 0;
-      const choice = rewardChoice(main, bonus, run.setup.catalog, starter);
-      this.placeOffers(choice, true, this.grid.height * 0.5);
+      const bonusRng = run.rng.stream(`bonus_${run.node.id}`);
+      if (run.node.kind === 'elite') {
+        // Las élite premian el doble: una elección de implantes y otra de objetos, de 2 cada una.
+        const relics = eliteRelics(bonusRng, run).map((id) => ({
+          offer: { type: 'relic', id } as const,
+          price: 0,
+        }));
+        const implants = main.slice(0, REWARD_CHOICES + run.setup.catalog);
+        this.placeOffers(implants, true, this.grid.height * 0.36, 'choice');
+        this.placeOffers(relics, true, this.grid.height * 0.66, 'relics');
+      } else {
+        const bonus = bonusOffers(bonusRng, run);
+        const starter = reward === 'implant' && run.node.step === 0;
+        const choice = rewardChoice(main, bonus, run.setup.catalog, starter);
+        this.placeOffers(choice, true, this.grid.height * 0.5);
+      }
     }
     this.events.push({ type: 'clear' });
   }

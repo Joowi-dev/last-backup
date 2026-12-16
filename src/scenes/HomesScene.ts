@@ -63,7 +63,7 @@ export class HomesScene extends Phaser.Scene {
       label(this, x + 8, y + 88, home.title, { size: 9, color: '#ffffff' }).setWordWrapWidth(
         CARD.width - 16,
       );
-      label(this, x + 8, y + 104, home.blurb, { size: 8, color: '#8f95c4' })
+      label(this, x + 8, y + 97, home.blurb, { size: 8, color: '#8f95c4' })
         .setWordWrapWidth(CARD.width - 16)
         .setLineSpacing(2);
       this.add
