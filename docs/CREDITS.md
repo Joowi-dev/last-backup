@@ -4,8 +4,8 @@ Todo asset externo (sprites, tilesets, fuentes, música, efectos de sonido) se r
 
 | Asset | Autor | Fuente (URL) | Licencia | Uso en el juego | Atribución requerida |
 |---|---|---|---|---|---|
-| `public/assets/sprites/*.png` | Elaboración propia | Dibujados por código por el autor | La del proyecto (MIT) | Personajes, enemigos, armas, objetos, iconos, baldosas, coches, fachada y escenarios de los hogares (`home_*.png`, con algunas piezas CC0 de Kenney) | No |
-| `public/assets/sprites/bossart.png` | Ilustraciones de presentación de los jefes, del autor del proyecto | Propia | La del proyecto (MIT) | Presentación de El Salitre, El Bastión y Cerbero | No |
+| `public/assets/sprites/*.png` | Elaboración propia | Dibujados por código por el autor | Todos los derechos reservados | Personajes, enemigos, armas, objetos, iconos, baldosas, coches, fachada y escenarios de los hogares (`home_*.png`, con algunas piezas CC0 de Kenney) | No |
+| `public/assets/sprites/bossart.png` | Ilustraciones de presentación de los jefes, del autor del proyecto | Propia | Todos los derechos reservados | Presentación de El Salitre, El Bastión y Cerbero | No |
 | Piezas dentro de `public/assets/sprites/home_*.png` (Roguelike Modern City pack) | Kenney (kenney.nl) | https://opengameart.org/content/roguelike-modern-city-pack | CC0 | Coches de la carretera y la chatarrería (modo Hogares) | Sí: ampliadas al doble, teñidas y oscurecidas |
 | Piezas dentro de `public/assets/sprites/home_*.png` (Roguelike Indoor pack) | Kenney (kenney.nl) | https://opengameart.org/content/roguelike-indoor-pack | CC0 | Planta del apartamento del Espectro | Sí: ampliadas al doble, teñidas y oscurecidas |
 | Piezas dentro de `public/assets/sprites/home_*.png` (RPG Urban Pack) | Kenney (kenney.nl) | https://opengameart.org/content/rpg-urban-pack | CC0 | Cajas del campamento del Nómada | Sí: ampliadas al doble, teñidas y oscurecidas |

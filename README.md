@@ -45,4 +45,4 @@ Para publicarlo en un servidor web, `npm run build` deja el juego compilado en `
 Joel Mendoza Acosta
 
 ## Licencia
-Código bajo licencia [MIT](LICENSE).
+Todos los derechos reservados. Puedes jugar en la web, pero no copiar, modificar ni redistribuir el código ni los assets propios sin permiso del autor: ver [LICENSE](LICENSE). Los assets de terceros conservan sus licencias, listadas en [CREDITS.md](docs/CREDITS.md).

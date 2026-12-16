@@ -4,7 +4,7 @@
   "private": true,
   "description": "Roguelite de disparos con vista cenital y ambientación cyberpunk, para navegador.",
   "author": "Joel Mendoza Acosta",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "engines": {
     "node": ">=24"
