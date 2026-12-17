@@ -15,7 +15,7 @@ import type { Enemy, HackTarget, Hazard, Missile, WorldEvent } from '../systems/
 import { ActorView } from '../systems/fx/ActorView';
 import { Blackout } from '../systems/fx/Blackout';
 import { VisionShadow } from '../systems/fx/VisionShadow';
-import { actorTexture, heroTexture, Tex } from '../systems/fx/textures';
+import { actorTexture, DECAL_FRAMES, heroTexture, SHOT_FRAME, Tex } from '../systems/fx/textures';
 import { unlockAudio } from '../systems/fx/audio';
 import { music } from '../systems/fx/music';
 import { sfx } from '../systems/fx/sfx';
@@ -58,6 +58,10 @@ type ActionKey = 'dash' | 'hack' | 'arms' | 'nerves' | 'skin' | 'interact';
 type Slash = Extract<WorldEvent, { type: 'slash' }> & { ms: number };
 
 const YELLOW = 0xffe14d;
+/** Parte de las baldosas de suelo con un detalle encima (solo decoración). */
+const DECAL_CHANCE = 0.16;
+/** Impactos que pueden verse a la vez. */
+const IMPACT_POOL = 24;
 const ALLY = 0x5dffb0;
 const DEG = Math.PI / 180;
 /** Implantes con los que se entra directamente en el jefe de cada nivel. */
@@ -120,7 +124,10 @@ export class RunScene extends Phaser.Scene implements RunView {
   private warnFx!: Phaser.GameObjects.Graphics;
   private topFx!: Phaser.GameObjects.Graphics;
   private playerView!: ActorView;
-  private muzzle!: Phaser.GameObjects.Image;
+  private muzzle!: Phaser.GameObjects.Sprite;
+  /** Impactos animados, reutilizados por turno. */
+  private impacts: Phaser.GameObjects.Sprite[] = [];
+  private nextImpact = 0;
   private muzzleMs = 0;
   private playerGlow!: Phaser.GameObjects.Image;
   private enemyViews = new Map<number, { actor: ActorView; glow: Phaser.GameObjects.Image }>();
@@ -197,8 +204,10 @@ export class RunScene extends Phaser.Scene implements RunView {
     this.decoyView = new ActorView(this, 'player', hero);
     this.decoyView.setAlpha(0);
     this.icons = new IconPool(this);
+    this.impacts = [];
+    this.nextImpact = 0;
     this.muzzle = this.add
-      .image(0, 0, Tex.muzzle)
+      .sprite(0, 0, Tex.shots, 5)
       .setOrigin(0, 0.5)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(15)
@@ -596,6 +605,9 @@ export class RunScene extends Phaser.Scene implements RunView {
             y,
             false,
           );
+          // Grietas, cables, charcos y manchas sueltas para romper la cuadrícula.
+          if (decor.chance(DECAL_CHANCE))
+            canvas.drawFrame(Tex.decals, decor.int(0, DECAL_FRAMES - 1), x, y, false);
           // Sombra al pie de los muros.
           if (isWall(cx, cy - 1)) {
             context.fillStyle = 'rgba(7,6,26,0.45)';
@@ -762,6 +774,17 @@ export class RunScene extends Phaser.Scene implements RunView {
     this.sparks.explode(count, x, y);
   }
 
+  /** Destello y anillo de un impacto contra pared u obstáculo. */
+  private impact(x: number, y: number, color: number): void {
+    let sprite = this.impacts[this.nextImpact];
+    if (sprite === undefined) {
+      sprite = this.add.sprite(0, 0, Tex.shots, 8).setBlendMode(Phaser.BlendModes.ADD).setDepth(15);
+      this.impacts[this.nextImpact] = sprite;
+    }
+    this.nextImpact = (this.nextImpact + 1) % IMPACT_POOL;
+    sprite.setPosition(x, y).setTint(color).setVisible(true).play(Tex.impact);
+  }
+
   private explode(x: number, y: number, scale: number): void {
     const sprite = this.add
       .sprite(x, y - BULLET_RISE, Tex.explosion)
@@ -786,9 +809,10 @@ export class RunScene extends Phaser.Scene implements RunView {
           this.muzzle
             .setPosition(event.x, event.y - BULLET_RISE)
             .setRotation(event.angle)
-            .setScale(FX.shakeShot[event.weapon] >= FX.shakeShot.revolver ? 1.8 : 1.1)
-            .setTint(WEAPONS[event.weapon].color);
-          this.muzzleMs = 45;
+            .setScale(FX.shakeShot[event.weapon] >= FX.shakeShot.revolver ? 1.2 : 0.8)
+            .setTint(WEAPONS[event.weapon].color)
+            .play(Tex.muzzle);
+          this.muzzleMs = 75;
           this.shake(50, FX.shakeShot[event.weapon]);
           break;
         case 'enemyShot':
@@ -798,7 +822,8 @@ export class RunScene extends Phaser.Scene implements RunView {
           sfx.play('telegraph');
           break;
         case 'impact':
-          this.burst(event.x, event.y - BULLET_RISE, 3, event.color);
+          this.impact(event.x, event.y - BULLET_RISE, event.color);
+          this.burst(event.x, event.y - BULLET_RISE, 2, event.color);
           break;
         case 'hit':
           sfx.play('hit');
@@ -1171,7 +1196,7 @@ export class RunScene extends Phaser.Scene implements RunView {
         continue;
       }
       if (view === undefined) {
-        view = this.add.image(0, 0, Tex.bullet).setDepth(14);
+        view = this.add.image(0, 0, Tex.shots, 0).setDepth(14);
         this.bulletViews[i] = view;
       }
       const big = bullet.friendly
@@ -1179,9 +1204,10 @@ export class RunScene extends Phaser.Scene implements RunView {
         : 1;
       view
         .setVisible(true)
+        .setFrame(bullet.friendly ? SHOT_FRAME[bullet.shot ?? 'tracer'] : SHOT_FRAME.enemy)
         .setPosition(bullet.x, bullet.y - BULLET_RISE)
         .setRotation(Math.atan2(bullet.vy, bullet.vx))
-        .setScale(big * (bullet.friendly ? 1.5 : 1.4), big * (bullet.friendly ? 1.2 : 2))
+        .setScale(bullet.friendly ? big : 1.3)
         .setTint(bullet.crit ? YELLOW : bullet.color);
     }
   }

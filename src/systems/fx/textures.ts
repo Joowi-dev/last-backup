@@ -1,5 +1,6 @@
 // Texturas del juego: hojas de sprites de public/assets/sprites y un par de brillos hechos en el momento.
 import type Phaser from 'phaser';
+import type { ShotShape } from '../../data/balance';
 import { HEROES, type HeroId } from '../../data/heroes';
 import {
   ACTORS,
@@ -13,6 +14,9 @@ import {
 export const Tex = {
   bullet: 'bullet',
   muzzle: 'muzzle',
+  shots: 'shots',
+  impact: 'impact',
+  decals: 'decals',
   guns: 'guns',
   icons: 'icons',
   abilities: 'abilities',
@@ -88,7 +92,21 @@ export function loadSprites(scene: Phaser.Scene): void {
   const { width, height } = SEAMSTRESS;
   load.spritesheet(Tex.seamstress, path('seamstress'), { frameWidth: width, frameHeight: height });
   load.spritesheet(Tex.explosion, path('explosion'), { frameWidth: 64, frameHeight: 64 });
+  // Balas, fogonazo e impacto en blanco: se tiñen con el color de cada arma.
+  load.spritesheet(Tex.shots, path('shots'), { frameWidth: 16, frameHeight: 16 });
+  load.spritesheet(Tex.decals, path('decals'), { frameWidth: 32, frameHeight: 32 });
 }
+
+/** Fotograma de shots.png de cada forma de bala; el orbe es el de los enemigos. */
+export const SHOT_FRAME: Record<ShotShape | 'enemy', number> = {
+  tracer: 0,
+  pellet: 1,
+  slug: 2,
+  energy: 3,
+  enemy: 4,
+};
+/** Detalles de suelo de decals.png: grieta, cables, charco, mancha, basura y quemadura. */
+export const DECAL_FRAMES = 6;
 
 /** Brillos y animaciones globales, una sola vez por partida del navegador. */
 export function createTextures(scene: Phaser.Scene): void {
@@ -101,6 +119,18 @@ export function createTextures(scene: Phaser.Scene): void {
     key: Tex.explosion,
     frames: scene.anims.generateFrameNumbers(Tex.explosion, { start: 0, end: 7 }),
     frameRate: 20,
+    hideOnComplete: true,
+  });
+  scene.anims.create({
+    key: Tex.muzzle,
+    frames: scene.anims.generateFrameNumbers(Tex.shots, { start: 5, end: 7 }),
+    frameRate: 40,
+    hideOnComplete: true,
+  });
+  scene.anims.create({
+    key: Tex.impact,
+    frames: scene.anims.generateFrameNumbers(Tex.shots, { start: 8, end: 11 }),
+    frameRate: 30,
     hideOnComplete: true,
   });
 

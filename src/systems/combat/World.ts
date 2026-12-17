@@ -1142,6 +1142,7 @@ export class World {
         friendly: true,
         crit,
         color: def.color,
+        shot: def.shot,
         pierce: (def.pierce ?? 0) + run.stats.pierce,
         hit: [],
         bounces: (def.bounces ?? 0) + run.stats.bounces,

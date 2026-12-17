@@ -1,7 +1,7 @@
 import type { TransformId } from '../../data/relics';
 import type { HeroId } from '../../data/heroes';
 import type { AbilitySlot } from '../../data/abilities';
-import type { EnemyKind, WeaponId } from '../../data/balance';
+import type { EnemyKind, ShotShape, WeaponId } from '../../data/balance';
 import type { SynergyId } from '../../data/synergies';
 import type { VariantId } from '../../data/variants';
 import type { Point } from '../rooms/Grid';
@@ -126,6 +126,8 @@ export interface Bullet {
   wave?: number;
   /** De mascota o esquirla: sin efectos de objetos. */
   pet?: boolean;
+  /** Forma con la que se pinta; sin definir, trazadora. */
+  shot?: ShotShape;
 }
 
 export type MissileEffect = 'blast' | 'fire' | 'net';

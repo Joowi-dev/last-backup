@@ -123,6 +123,9 @@ export type WeaponId =
   | 'rivet'
   | 'shorty';
 
+/** Forma con la que se pinta una bala del jugador. */
+export type ShotShape = 'tracer' | 'pellet' | 'slug' | 'energy';
+
 export interface WeaponDef {
   name: string;
   damage: number;
@@ -136,6 +139,8 @@ export interface WeaponDef {
   /** Munición máxima; `null` = infinita. */
   ammo: number | null;
   color: number;
+  /** Forma de sus balas (shots.png); sin definir, trazadora. */
+  shot?: ShotShape;
   /** Enemigos que atraviesa además del primero. */
   pierce?: number;
   /** Rebotes contra las paredes. */
@@ -190,6 +195,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 120,
     ammo: 55,
     color: 0xffb14d,
+    shot: 'pellet',
     sound: 'shotgun',
   },
   revolver: {
@@ -203,6 +209,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 160,
     ammo: 36,
     color: 0xffe14d,
+    shot: 'slug',
     pierce: 1,
     sound: 'shotgun',
   },
@@ -217,6 +224,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 45,
     ammo: 90,
     color: 0x58ff8a,
+    shot: 'energy',
     sound: 'pistol',
   },
   sniper: {
@@ -244,6 +252,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 30,
     ammo: 150,
     color: 0xc88cff,
+    shot: 'slug',
     bounces: 3,
     sound: 'smg',
   },
@@ -258,6 +267,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 6,
     ammo: 280,
     color: 0xff7a2b,
+    shot: 'pellet',
     pierce: 1,
     sound: 'smg',
   },
@@ -288,6 +298,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 40,
     ammo: 100,
     color: 0x9fe8ff,
+    shot: 'energy',
     sound: 'pistol',
     modifiers: [
       { stat: 'slowShot', op: 'add', value: 0.4 },
@@ -322,6 +333,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 180,
     ammo: 30,
     color: 0xff8a2c,
+    shot: 'slug',
     sound: 'shotgun',
     modifiers: [
       { stat: 'explodeShot', op: 'add', value: 1 },
@@ -340,6 +352,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 8,
     ammo: 220,
     color: 0xffe14d,
+    shot: 'pellet',
     sound: 'smg',
     modifiers: [{ stat: 'homing', op: 'add', value: 6 }],
   },
@@ -355,6 +368,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 120,
     ammo: 60,
     color: 0xc8b0a0,
+    shot: 'slug',
     sound: 'shotgun',
   },
   sickle: {
@@ -369,6 +383,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 60,
     ammo: 60,
     color: 0xff6ad5,
+    shot: 'energy',
     pierce: 2,
     bounces: 2,
     sound: 'smg',
@@ -386,6 +401,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 90,
     ammo: 70,
     color: 0x58c8ff,
+    shot: 'energy',
     sound: 'pistol',
     modifiers: [{ stat: 'beam', op: 'add', value: 1.6 }],
   },
@@ -402,6 +418,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     ammo: null,
     heat: 16,
     color: 0xff5a2b,
+    shot: 'energy',
     pierce: 3,
     sound: 'shotgun',
   },
@@ -418,6 +435,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     ammo: null,
     heat: 3.2,
     color: 0xffa24d,
+    shot: 'energy',
     sound: 'smg',
   },
   boiler: {
@@ -433,6 +451,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     ammo: 120,
     heat: 3,
     color: 0xff3b5c,
+    shot: 'pellet',
     sound: 'shotgun',
     modifiers: [
       { stat: 'heatDamage', op: 'add', value: 1 },
@@ -451,6 +470,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 30,
     ammo: 130,
     color: 0x3df4ff,
+    shot: 'energy',
     sound: 'pistol',
     modifiers: [{ stat: 'hackShot', op: 'add', value: 0.1 }],
   },
@@ -466,6 +486,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 40,
     ammo: 110,
     color: 0xc05cff,
+    shot: 'energy',
     sound: 'pistol',
     modifiers: [{ stat: 'killRam', op: 'add', value: 2500 }],
   },
@@ -481,6 +502,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 110,
     ammo: null,
     color: 0xff8a8a,
+    shot: 'slug',
     pierce: 1,
     sound: 'shotgun',
     sidearm: true,
@@ -496,6 +518,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 90,
     ammo: null,
     color: 0xf0ac3c,
+    shot: 'pellet',
     sound: 'shotgun',
     sidearm: true,
   },
@@ -510,6 +533,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 20,
     ammo: null,
     color: 0x58ff8a,
+    shot: 'energy',
     sound: 'pistol',
     sidearm: true,
   },
@@ -524,6 +548,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     knockback: 50,
     ammo: null,
     color: 0x7ae83a,
+    shot: 'slug',
     bounces: 1,
     sound: 'smg',
     sidearm: true,
