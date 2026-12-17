@@ -730,7 +730,7 @@ export class World {
       const fan = back || extra <= 0 ? 0 : Math.ceil(extra / 2) * FAN * (extra % 2 === 0 ? -1 : 1);
       const angle = player.aim + (back ? Math.PI : 0) + fan;
       const damage = perPellet * (i === def.pellets - 1 ? def.pellets : 1);
-      const path = this.beamPath(player, angle, (def.bounces ?? 0) + stats.bounces, width);
+      const path = this.beamPath(player, angle, stats.bounces, width);
       const speed = def.bulletSpeed * stats.bulletSpeed;
       const reach = this.beamStrike(path, width, damage, push, speed, 0);
       if (stats.boomerang > 0) {
@@ -777,7 +777,8 @@ export class World {
   }
 
   /**
-   * Tramos del rayo. Rebota en las paredes como las balas, o las atraviesa con fase. Con balas
+   * Tramos del rayo. Solo rebota en las paredes con rebotes de objeto (no con los del arma), o las
+   * atraviesa con fase. Con balas
    * guiadas avanza a pasos cortos y se curva hacia el enemigo más cercano que tenga delante.
    */
   private beamPath(from: Point, angle: number, bounces: number, width: number): BeamSegment[] {
