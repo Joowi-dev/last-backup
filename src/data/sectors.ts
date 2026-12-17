@@ -54,7 +54,15 @@ export const SECTORS: readonly [SectorDef, SectorDef, SectorDef] = [
     // Tablones con charco y con cuerda.
     floors: [2, 2, 5],
     plainFloor: 0.8,
-    props: [PROP.barrel, PROP.woodCrate, PROP.woodCrate, PROP.nets],
+    props: [
+      PROP.barrel,
+      PROP.woodCrate,
+      PROP.woodCrate,
+      PROP.nets,
+      PROP.bollard,
+      PROP.fishBoxes,
+      PROP.fuelPump,
+    ],
     accent: '#e8a14a',
   },
   {
@@ -72,7 +80,15 @@ export const SECTORS: readonly [SectorDef, SectorDef, SectorDef] = [
     // Grietas, alcantarillas, charcos, rejillas y marcas de carril sueltas.
     floors: [2, 2, 3, 4, 4, 10, 12, 13],
     plainFloor: 0.78,
-    props: [PROP.dumpster, PROP.barrier, PROP.vending, PROP.planter],
+    props: [
+      PROP.dumpster,
+      PROP.barrier,
+      PROP.vending,
+      PROP.planter,
+      PROP.hydrant,
+      PROP.trashBags,
+      PROP.arcade,
+    ],
     accent: '#ff4cc8',
   },
   {
@@ -89,7 +105,7 @@ export const SECTORS: readonly [SectorDef, SectorDef, SectorDef] = [
     tileRow: 0,
     floors: TILE.floors,
     plainFloor: 0.62,
-    props: [PROP.crate, PROP.rack, PROP.rack, PROP.desk],
+    props: [PROP.crate, PROP.rack, PROP.rack, PROP.desk, PROP.server, PROP.cooler, PROP.copier],
     accent: '#3fb6ff',
   },
 ];

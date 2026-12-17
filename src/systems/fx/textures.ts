@@ -1,6 +1,7 @@
 // Texturas del juego: hojas de sprites de public/assets/sprites y un par de brillos hechos en el momento.
 import type Phaser from 'phaser';
 import type { ShotShape } from '../../data/balance';
+import { PET_IDS } from '../../data/pets';
 import { HEROES, type HeroId } from '../../data/heroes';
 import {
   ACTORS,
@@ -25,6 +26,8 @@ export const Tex = {
   implants: 'implants',
   relics: 'relics',
   pets: 'pets',
+  petAnim: 'petanim',
+  debris: 'debris',
   forms: 'forms',
   portraits: 'portraits',
   faces: 'faces',
@@ -76,6 +79,8 @@ export function loadSprites(scene: Phaser.Scene): void {
   load.spritesheet(Tex.implants, path('implants'), icon);
   load.spritesheet(Tex.relics, path('relics'), icon);
   load.spritesheet(Tex.pets, path('pets'), icon);
+  load.spritesheet(Tex.petAnim, path('petanim'), icon);
+  load.spritesheet(Tex.debris, path('debris'), { frameWidth: 8, frameHeight: 8 });
   load.spritesheet(Tex.forms, path('forms'), { frameWidth: 48, frameHeight: 60 });
   load.spritesheet(Tex.portraits, path('portraits'), { frameWidth: 96, frameHeight: 96 });
   load.spritesheet(Tex.faces, path('faces'), { frameWidth: 64, frameHeight: 64 });
@@ -99,6 +104,16 @@ export function loadSprites(scene: Phaser.Scene): void {
   load.spritesheet(Tex.decals, path('decals'), { frameWidth: 32, frameHeight: 32 });
   load.spritesheet(Tex.walls, path('walls'), { frameWidth: 32, frameHeight: 32 });
 }
+
+/** Piezas sueltas de debris.png que saltan al morir un enemigo. */
+export const DEBRIS_FRAMES = [0, 1, 2, 3, 4, 5];
+
+/** Fotogramas de cada mascota en petanim.png (una fila por mascota). */
+export const PET_FRAMES = 3;
+const PET_COUNT = PET_IDS.length;
+/** Orden en que se reproducen: reposo, paso, reposo, paso contrario. */
+const PET_CYCLE = [0, 1, 0, 2] as const;
+export const petAnim = (index: number): string => `pet_${index}`;
 
 /** Fotograma de shots.png de cada forma de bala; el orbe es el de los enemigos. */
 export const SHOT_FRAME: Record<ShotShape | 'enemy', number> = {
@@ -139,6 +154,14 @@ export function createTextures(scene: Phaser.Scene): void {
     frameRate: 40,
     hideOnComplete: true,
   });
+  for (let pet = 0; pet < PET_COUNT; pet++) {
+    scene.anims.create({
+      key: petAnim(pet),
+      frames: PET_CYCLE.map((f) => ({ key: Tex.petAnim, frame: pet * PET_FRAMES + f })),
+      frameRate: 7,
+      repeat: -1,
+    });
+  }
   scene.anims.create({
     key: Tex.doorOpen,
     frames: scene.anims.generateFrameNumbers(Tex.doors, { start: 0, end: 4 }),

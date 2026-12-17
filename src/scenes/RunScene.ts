@@ -19,7 +19,9 @@ import {
   actorTexture,
   DECAL_FRAMES,
   heroTexture,
+  DEBRIS_FRAMES,
   neonAnim,
+  petAnim,
   SHOT_FRAME,
   Tex,
   WALL,
@@ -149,8 +151,9 @@ export class RunScene extends Phaser.Scene implements RunView {
   /** Explosiones de este frame, para no pintar otra encima al retirar a quien ha estallado. */
   private blasts: { x: number; y: number }[] = [];
   private bulletViews: Phaser.GameObjects.Image[] = [];
-  private petViews: Phaser.GameObjects.Image[] = [];
+  private petViews: Phaser.GameObjects.Sprite[] = [];
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private debris!: Phaser.GameObjects.Particles.ParticleEmitter;
   private dashTrail!: Phaser.GameObjects.Particles.ParticleEmitter;
   private rings: { x: number; y: number; r: number; max: number; ms: number; color: number }[] = [];
   private slashes: Slash[] = [];
@@ -236,6 +239,19 @@ export class RunScene extends Phaser.Scene implements RunView {
         blendMode: 'ADD',
       })
       .setDepth(15);
+    // Piezas que saltan hacia arriba y caen: con la gravedad se leen como un arco sobre el suelo.
+    this.debris = this.add
+      .particles(0, 0, Tex.debris, {
+        emitting: false,
+        frame: DEBRIS_FRAMES,
+        speed: { min: 50, max: 130 },
+        angle: { min: 200, max: 340 },
+        gravityY: 420,
+        rotate: { start: 0, end: 540 },
+        lifespan: { min: 380, max: 560 },
+        alpha: { start: 1, end: 0, ease: 'Quad.easeIn' },
+      })
+      .setDepth(14);
     this.dashTrail = this.add
       .particles(0, 0, Tex.glow, {
         emitting: false,
@@ -816,6 +832,14 @@ export class RunScene extends Phaser.Scene implements RunView {
     this.sparks.explode(count, x, y);
   }
 
+  /** Muerte de un enemigo: chispas de su color y piezas sueltas, más en los jefes. */
+  private shatter(x: number, y: number, color: number, big: boolean): void {
+    if (!options.effects) return;
+    this.burst(x, y - BULLET_RISE, big ? 26 : 9, color);
+    this.debris.setParticleTint(color);
+    this.debris.explode(big ? 16 : 5, x, y - BULLET_RISE);
+  }
+
   /** Destello y anillo de un impacto contra pared u obstáculo. */
   private impact(x: number, y: number, color: number): void {
     let sprite = this.impacts[this.nextImpact];
@@ -1191,13 +1215,14 @@ export class RunScene extends Phaser.Scene implements RunView {
       if (alive.has(id)) continue;
       glow.destroy();
       this.enemyViews.delete(id);
+      const big = actor.kind !== 'player' && ENEMIES[actor.kind].boss === true;
+      if (actor.kind !== 'player') this.shatter(actor.x, actor.y, ENEMIES[actor.kind].color, big);
       if (actor.canFall) {
         actor.setTint(0xffffff, false);
         actor.setAlpha(1);
         this.corpses.push(actor);
       } else {
         const shown = this.blasts.some((b) => Math.hypot(b.x - actor.x, b.y - actor.y) < 30);
-        const big = actor.kind !== 'player' && ENEMIES[actor.kind].boss === true;
         if (!shown) this.explode(actor.x, actor.y, big ? 2.4 : 0.8);
         actor.destroy();
       }
@@ -1215,12 +1240,13 @@ export class RunScene extends Phaser.Scene implements RunView {
         continue;
       }
       if (view === undefined) {
-        view = this.add.image(0, 0, Tex.pets).setDepth(13);
+        view = this.add.sprite(0, 0, Tex.petAnim, 0).setDepth(13);
         this.petViews[i] = view;
       }
       const hover = Math.sin(this.time.now / 220 + i * 2) * 1.5;
+      const anim = petAnim(PET_IDS.indexOf(body.id));
+      if (view.anims.currentAnim?.key !== anim) view.play({ key: anim, startFrame: i % 4 });
       view
-        .setFrame(PET_IDS.indexOf(body.id))
         .setScale((this.run.stats.petFrenzy > 0 ? 1.8 : 1.25) / ICON_RES)
         .setPosition(body.x, body.y - BULLET_RISE + hover)
         .setFlipX(body.x > this.world.player.x)

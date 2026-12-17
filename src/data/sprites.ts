@@ -310,6 +310,15 @@ export const PROP = {
   barrier: 9,
   vending: 10,
   planter: 11,
+  server: 12,
+  cooler: 13,
+  copier: 14,
+  bollard: 15,
+  fishBoxes: 16,
+  fuelPump: 17,
+  hydrant: 18,
+  trashBags: 19,
+  arcade: 20,
 } as const;
 /** Presentación de cada jefe: fotograma de bossart.png (256x256), mote y color del panel. */
 export const BOSS_ART = {
