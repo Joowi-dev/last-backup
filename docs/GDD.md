@@ -115,12 +115,12 @@ Se eligen en un menú antes de la partida (historia, pasiva y retrato). Cada uno
 
 ### 6.5 Armas
 - **Dos ranuras:** la 1 es el arma de serie del personaje; la 2, la encontrada que elijas, con munición limitada. No se llevan más.
-- 6 armas de serie y 20 que se encuentran: subfusil, escopeta, revólver pesado, fusil de plasma, rifle de precisión, clavadora, lanzallamas, dardera, carámbano, ballesta triple, lanzabombonas, avispero, hierro largo, hoz orbital, condensador y las de calor y RAM (cañón térmico, ametralladora de fusión, caldera, pistola de enlace, chupadatos).
+- 6 armas de serie y 20 que se encuentran: subfusil, escopeta, revólver pesado, fusil de plasma, rifle de precisión, clavadora, lanzallamas, dardera, carámbano, ballesta triple, lanzabombonas, avispero, hierro largo, hoz orbital, condensador (mantén el disparo para soltar un rayo que atraviesa y solo rebota con objetos de rebote; 12 rayos de munición) y las de calor y RAM (cañón térmico, ametralladora de fusión, caldera, pistola de enlace, chupadatos).
 - Los efectos especiales de un arma solo actúan mientras es la que se empuña.
 - Todas las estadísticas viven en `WEAPONS` (`src/data/balance.ts`).
 
 ### 6.6 Implantes
-- 48 implantes repartidos en seis partes del cuerpo: Ojos, Brazos, Piernas, Sistema nervioso, Piel y Deck (`src/data/implants.ts`).
+- 47 implantes repartidos en seis partes del cuerpo: Ojos, Brazos, Piernas, Sistema nervioso, Piel y Deck (`src/data/implants.ts`).
 - **Niveles 1 a 3:** volver a coger un implante lo mejora.
 - Las pasivas se acumulan. Las **activas** van una por tecla (brazos: clic derecho; sistema nervioso: F; piel: R): coger otra activa de la misma parte sustituye a la anterior (`src/data/abilities.ts`).
 - La purga y la descarga no son acciones de todos: hay que encontrar su implante. Los objetos que las mejoran solo salen si se lleva el implante.

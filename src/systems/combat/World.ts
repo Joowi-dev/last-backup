@@ -106,7 +106,7 @@ const DEG = Math.PI / 180;
 /** Apertura entre las balas añadidas del Cañón dividido. */
 const FAN = 7 * DEG;
 
-/** Un tramo recto del rayo de la Lente de descarga. */
+/** Un tramo recto del rayo de la Condensador. */
 interface BeamSegment {
   x: number;
   y: number;
@@ -675,12 +675,12 @@ export class World {
     );
   }
 
-  /** Tiempo de carga completa de la Lente de descarga. */
+  /** Tiempo de carga completa de la Condensador. */
   get beamChargeMs(): number {
     return BEAM.chargeMs / this.run.power / this.fireRateNow();
   }
 
-  /** Lente de descarga: mientras se mantiene el disparo se carga; al soltarlo, sale el rayo. */
+  /** Condensador: mientras se mantiene el disparo se carga; al soltarlo, sale el rayo. */
   private chargeBeam(dt: number, holding: boolean): void {
     const { player, run } = this;
     const carried = run.weapon;

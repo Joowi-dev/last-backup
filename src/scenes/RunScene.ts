@@ -1519,7 +1519,7 @@ export class RunScene extends Phaser.Scene implements RunView {
       g.lineStyle(2, 0xffb03a, 0.9).beginPath();
       g.arc(player.x, player.y, 20, -Math.PI / 2, end).strokePath();
     }
-    // Carga de la Lente de descarga: un círculo que se cierra y una guía hacia el cursor.
+    // Carga de la Condensador: un círculo que se cierra y una guía hacia el cursor.
     if (player.beamMs > 0) {
       const charge = Math.min(1, player.beamMs / this.world.beamChargeMs);
       const full = charge >= 1;

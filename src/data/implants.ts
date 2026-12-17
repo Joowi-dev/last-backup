@@ -173,7 +173,7 @@ export interface PlayerStats {
   shieldBoost: number;
   /** Milisegundos de aturdimiento de la onda del dash. */
   blastStun: number;
-  /** Lente de descarga: los disparos se cargan y salen como un rayo; multiplica su daño. */
+  /** Disparo cargado: con un arma que lo tenga (Condensador), sale como un rayo; multiplica su daño. */
   beam: number;
   // De aquí al final, sobre todo objetos (data/relics.ts).
   range: number;
@@ -380,7 +380,6 @@ export type ImplantId =
   | 'transfuser'
   | 'thermoskin'
   | 'overflow'
-  | 'beam'
   | 'core'
   | 'sprinters'
   | 'trigger'
@@ -748,14 +747,6 @@ export const IMPLANTS: Record<ImplantId, ImplantDef> = {
     signature: true,
   },
   // Segunda tanda: cambian el disparo o suben lo básico (daño, cadencia, velocidad). Todo [PROV].
-  beam: {
-    name: 'Lente de descarga',
-    slot: 'eyes',
-    text: 'Mantén el disparo para cargar; al soltar, un rayo atraviesa todo',
-    upgrades: ['El rayo hace un 25 % más', 'El rayo hace un 50 % más'],
-    modifiers: [{ stat: 'beam', op: 'add', value: [1, 1.25, 1.5] }],
-    signature: true,
-  },
   core: {
     name: 'Núcleo sobrealimentado',
     slot: 'nerves',

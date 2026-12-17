@@ -399,7 +399,8 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     bulletSpeed: 700,
     rangePx: 520,
     knockback: 90,
-    ammo: 70,
+    // Doce rayos: cada uno gasta BEAM.ammo.
+    ammo: 36,
     color: 0x58c8ff,
     shot: 'energy',
     sound: 'pistol',

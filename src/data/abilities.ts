@@ -104,7 +104,7 @@ export const FRENZY = { ms: 5000, fireRate: 1.5, healPerKill: 0.5 } as const;
 export const OVERCHARGE = { ms: 5000, damage: 1.5, fireRate: 1.5 } as const;
 
 /**
- * Lente de descarga: cargar dura `chargeMs` (menos con más cadencia); el rayo hace el daño que
+ * Condensador: cargar dura `chargeMs` (menos con más cadencia); el rayo hace el daño que
  * habría hecho el arma en ese tiempo por `efficiency`. Por debajo de `minCharge`, no sale. [PROV]
  */
 export const BEAM = {

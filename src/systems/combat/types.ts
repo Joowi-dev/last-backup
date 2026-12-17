@@ -238,7 +238,7 @@ export interface PlayerBody {
   leapMultiplier: number;
   frenzyMs: number;
   overchargeMs: number;
-  /** Carga de la Lente de descarga, en milisegundos. */
+  /** Carga de la Condensador, en milisegundos. */
   beamMs: number;
   camoMs: number;
   /** Último dash que activó el Reflejo de combate. */
