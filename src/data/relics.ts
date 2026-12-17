@@ -619,6 +619,28 @@ export const TAG_IDS = (Object.keys(TRANSFORMATIONS) as TransformId[]).filter(
 export const tagCount = (relics: readonly RelicId[], tag: RelicTag): number =>
   relics.filter((id) => relic(id).tag === tag).length;
 
+/** Cómo va una transformación: las piezas que se llevan de su familia y si ya está activa. */
+export interface TransformProgress {
+  id: TransformId;
+  have: number;
+  active: boolean;
+  /** Objetos de la familia que se llevan (vacío en la manada, que cuenta mascotas). */
+  relics: RelicId[];
+}
+
+/** Todas las transformaciones: primero las activas, luego las empezadas (las más avanzadas antes). */
+export function transformProgress(relics: readonly RelicId[], pets = 0): TransformProgress[] {
+  const list: TransformProgress[] = [
+    ...TAG_IDS.map((id) => {
+      const owned = relics.filter((relicId) => relic(relicId).tag === id);
+      return { id, have: owned.length, active: owned.length >= TRANSFORM_AT, relics: owned };
+    }),
+    { id: 'pack', have: pets, active: pets >= TRANSFORM_AT, relics: [] },
+  ];
+  const rank = (p: TransformProgress): number => (p.active ? 0 : p.have > 0 ? 1 : 2);
+  return list.sort((a, b) => rank(a) - rank(b) || b.have - a.have);
+}
+
 /** Transformaciones completas con lo que se lleva. */
 export const activeTransformations = (relics: readonly RelicId[], pets = 0): TransformId[] => [
   ...TAG_IDS.filter((tag) => tagCount(relics, tag) >= TRANSFORM_AT),

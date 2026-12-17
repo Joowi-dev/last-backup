@@ -337,6 +337,7 @@ export class RunScene extends Phaser.Scene implements RunView {
       if (this.paused) this.pauseAction(this.pauseView === 'body' ? 'resume' : 'body');
       else if (!this.leaving) this.setPaused(true);
     });
+    on('V', () => this.pauseAction('forms'));
     on('C', () => this.pauseAction('controls'));
     on('O', () => this.pauseAction('options'));
     on('T', () => this.pauseAction('exit'));

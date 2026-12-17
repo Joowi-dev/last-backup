@@ -9,15 +9,15 @@ import { IMPLANT_IDS, IMPLANTS, MAX_LEVEL, SLOT_NAMES, type Slot } from '../data
 import { ACTORS, ICON_RES } from '../data/sprites';
 import { SYNERGIES, type SynergyId } from '../data/synergies';
 import { pet } from '../data/pets';
-import { relic, TRANSFORMATIONS } from '../data/relics';
+import { relic, TRANSFORM_AT, TRANSFORMATIONS, transformProgress } from '../data/relics';
 import { heroTexture, Tex } from '../systems/fx/textures';
 import { damageText } from '../systems/run/offers';
 import type { RunState } from '../systems/run/RunState';
 import { OptionsPanel } from './optionsPanel';
 import { IconPool, label, paint, type Art } from './widgets';
 
-export type PauseView = 'body' | 'controls' | 'options';
-export type PauseAction = 'resume' | 'body' | 'controls' | 'options' | 'exit';
+export type PauseView = 'body' | 'forms' | 'controls' | 'options';
+export type PauseAction = 'resume' | 'body' | 'forms' | 'controls' | 'options' | 'exit';
 
 const DEPTH = 6;
 const PINK = 0xff2bd6;
@@ -40,6 +40,7 @@ const ORDER: readonly Slot[] = ['eyes', 'arms', 'legs', 'deck', 'nerves', 'skin'
 
 const FOOTER: readonly { text: string; action: PauseAction }[] = [
   { text: 'ESC continuar', action: 'resume' },
+  { text: 'V transformaciones', action: 'forms' },
   { text: 'C controles', action: 'controls' },
   { text: 'O opciones', action: 'options' },
   { text: 'T salir', action: 'exit' },
@@ -59,18 +60,56 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ['P', 'Pantalla completa'],
 ];
 
+/** Filas de la pantalla de transformaciones: una por transformación. */
+const FORM_ROWS = 7;
+const FORM_STEP = 41;
+
+interface FormRow {
+  name: Phaser.GameObjects.Text;
+  status: Phaser.GameObjects.Text;
+  effect: Phaser.GameObjects.Text;
+  pieces: Phaser.GameObjects.Text;
+}
+
+const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+
 type Target = { slot: Slot } | { synergy: SynergyId } | { extra: number };
+
+/** Una transformación en la tira: su color y cuántas piezas lleva. */
+interface FormBadge {
+  color: number;
+  have: number;
+}
 
 /** Un objeto, una mascota o una transformación, tal como se enseña en la tira. */
 interface Extra {
-  art: Art;
+  art: Art | FormBadge;
   name: string;
   text: string;
   kind: string;
 }
 
+/** Las transformaciones activas y las empezadas, con lo que hacen y cuánto falta. */
+function formsOf(run: RunState): Extra[] {
+  return transformProgress(run.relics, run.pets.length)
+    .filter(({ have }) => have > 0)
+    .map(({ id, have, active, relics }) => {
+      const { name, text, color } = TRANSFORMATIONS[id];
+      const pack = id === 'pack';
+      const owned = pack ? run.pets.map((p) => pet(p).name) : relics.map((r) => relic(r).name);
+      const state = active ? 'ACTIVA' : `${have}/${TRANSFORM_AT}`;
+      return {
+        art: { color, have },
+        name: active ? `★ ${name}` : name,
+        text,
+        kind: `Transformación ${state} · ${pack ? 'mascotas' : 'llevas'}: ${owned.join(', ')}`,
+      };
+    });
+}
+
 function extrasOf(run: RunState): Extra[] {
   return [
+    ...formsOf(run),
     ...[...run.stored.keys()].map((id) => ({
       art: { implant: id },
       name: IMPLANTS[id].name,
@@ -111,6 +150,7 @@ export class PausePanel {
   private readonly controls: Phaser.GameObjects.Text[];
   private readonly variants: Phaser.GameObjects.Text[];
   private readonly weapons: Phaser.GameObjects.Text;
+  private readonly formRows: FormRow[];
   private readonly options: OptionsPanel;
   private readonly extraIcons: IconPool;
   private extras: Extra[] = [];
@@ -158,6 +198,12 @@ export class PausePanel {
       text(9, '#e8fbff', 'left').setText(name),
     );
     this.weapons = text(9, '#8f95c4').setLineSpacing(4);
+    this.formRows = Array.from({ length: FORM_ROWS }, () => ({
+      name: text(11, '#ffffff', 'left'),
+      status: text(10, '#ffe14d', 'right'),
+      effect: text(9, '#c9d4ff', 'left'),
+      pieces: text(8, '#8f95c4', 'left'),
+    }));
     this.options = new OptionsPanel(scene, DEPTH);
     this.hide();
   }
@@ -188,6 +234,9 @@ export class PausePanel {
     }
     for (const item of [...this.controls, ...this.variants, this.weapons])
       item.setVisible(view === 'controls');
+    for (const row of this.formRows) {
+      for (const item of Object.values(row)) item.setVisible(view === 'forms');
+    }
     this.options.setVisible(view === 'options');
   }
 
@@ -203,16 +252,24 @@ export class PausePanel {
     this.y0 = Math.round((height - 360) / 2);
     const g = this.graphics.clear();
     this.title.setPosition(this.x0 + 320, this.y0 + 10);
-    this.title.setText(view === 'controls' ? 'CONTROLES' : view === 'body' ? 'PAUSA' : '');
+    const titles: Record<PauseView, string> = {
+      body: 'PAUSA',
+      forms: 'TRANSFORMACIONES',
+      controls: 'CONTROLES',
+      options: '',
+    };
+    this.title.setText(titles[view]);
     this.drawFooter();
     if (view === 'body') this.drawBody(g, run);
+    else if (view === 'forms') this.drawForms(g, run);
     else if (view === 'controls') this.drawControls(g, run);
     else this.options.draw(this.x0 + 320, this.y0 + 180);
   }
 
   private drawFooter(): void {
     const gap = 26;
-    const total = this.footer.reduce((sum, item) => sum + item.width, 0) + gap * 3;
+    const total =
+      this.footer.reduce((sum, item) => sum + item.width, 0) + gap * (this.footer.length - 1);
     let x = this.x0 + 320 - total / 2;
     this.footer.forEach((item, i) => {
       const back = i === 0 && this.view !== 'body';
@@ -305,9 +362,37 @@ export class PausePanel {
       const y = this.y0 + 264;
       const chosen = 'extra' in this.target && this.target.extra === i;
       if (chosen) g.fillStyle(PINK, 0.45).fillRect(x - 9, y - 9, 18, 18);
-      this.extraIcons.draw(art, x, y, 1, 1, DEPTH);
+      if (typeof art === 'object' && 'color' in art) this.drawBadge(g, art, x, y);
+      else this.extraIcons.draw(art, x, y, 1, 1, DEPTH);
     });
     this.extraIcons.end();
+  }
+
+  /** Rombo de una transformación: se llena con cada pieza y brilla al completarse. */
+  private drawBadge(
+    g: Phaser.GameObjects.Graphics,
+    { color, have }: FormBadge,
+    x: number,
+    y: number,
+  ): void {
+    const size = 6;
+    const fill = Math.min(1, have / TRANSFORM_AT);
+    g.fillStyle(0x121030).fillPoints(this.diamond(x, y, size), true);
+    // El relleno sube desde abajo, recortado al rombo fila a fila.
+    for (let row = 0; row < size * 2 * fill; row++) {
+      const dy = size - row;
+      const half = size - Math.abs(dy);
+      g.fillStyle(color).fillRect(x - half, y + dy - 1, half * 2, 1);
+    }
+    g.lineStyle(1, color, have >= TRANSFORM_AT ? 1 : 0.7).strokePoints(
+      this.diamond(x, y, size + 1),
+      true,
+    );
+  }
+
+  private diamond(x: number, y: number, r: number): Phaser.Math.Vector2[] {
+    const V = Phaser.Math.Vector2;
+    return [new V(x, y - r), new V(x + r, y), new V(x, y + r), new V(x - r, y)];
   }
 
   private describe(run: RunState): void {
@@ -347,6 +432,53 @@ export class PausePanel {
     this.detailName.setText(name);
     this.detailText.setText(gained === undefined ? text : `${text}\n${gained}`);
     this.detailNext.setText(next === undefined ? 'Nivel máximo' : `Siguiente nivel: ${next}`);
+  }
+
+  /** Todas las transformaciones: las activas, las empezadas con lo que falta y las demás. */
+  private drawForms(g: Phaser.GameObjects.Graphics, run: RunState): void {
+    const { x0, y0 } = this;
+    const left = x0 + 70;
+    const width = 500;
+    transformProgress(run.relics, run.pets.length).forEach((progress, i) => {
+      const row = this.formRows[i];
+      if (row === undefined) return;
+      const { name, text, color } = TRANSFORMATIONS[progress.id];
+      const { have, active } = progress;
+      const top = y0 + 36 + i * FORM_STEP;
+      const started = have > 0;
+      g.fillStyle(active ? 0x2a1046 : 0x121030, started ? 1 : 0.6);
+      g.fillRect(left, top, width, FORM_STEP - 3);
+      g.lineStyle(1, active ? color : 0x3a3768, active ? 1 : 0.8).strokeRect(
+        left,
+        top,
+        width,
+        FORM_STEP - 3,
+      );
+      g.fillStyle(color, started ? 1 : 0.3).fillRect(left, top, 4, FORM_STEP - 3);
+      // Una casilla por pieza: las que se llevan, en el color de la transformación.
+      for (let n = 0; n < TRANSFORM_AT; n++) {
+        g.fillStyle(n < have ? color : 0x3a3768, n < have ? 1 : 0.8);
+        g.fillRect(left + width - 12 - (TRANSFORM_AT - n) * 13, top + 20, 10, 6);
+      }
+      row.name.setPosition(left + 12, top + 2).setText(active ? `★ ${name}` : name);
+      paint(row.name, started ? hex(color) : '#6a6f9c');
+      row.status
+        .setPosition(left + width - 10, top + 3)
+        .setText(active ? 'ACTIVA' : `${Math.min(have, TRANSFORM_AT)}/${TRANSFORM_AT}`);
+      paint(row.status, active ? '#ffe14d' : started ? '#e8fbff' : '#6a6f9c');
+      row.effect.setPosition(left + 12, top + 14).setText(text);
+      paint(row.effect, started ? '#c9d4ff' : '#6a6f9c');
+      const pack = progress.id === 'pack';
+      const owned = pack
+        ? run.pets.map((id) => pet(id).name)
+        : progress.relics.map((id) => relic(id).name);
+      const missing = `Reúne ${TRANSFORM_AT} ${pack ? 'mascotas' : 'objetos de esta familia'}`;
+      row.pieces
+        .setPosition(left + 12, top + 24)
+        .setText(
+          owned.length === 0 ? missing : `${pack ? 'Mascotas' : 'Llevas'}: ${owned.join(', ')}`,
+        );
+    });
   }
 
   private drawControls(g: Phaser.GameObjects.Graphics, run: RunState): void {

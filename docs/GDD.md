@@ -66,6 +66,7 @@ Moverse → apuntar → disparar → esquivar con dash → hackear → gestionar
 | Coger, comprar, firmar | E |
 | Cambiar arma | 1, 2 o rueda |
 | Pausa (mejoras, controles, opciones, salir) | Esc |
+| Transformaciones (desde la pausa) | V |
 | Pantalla completa | P |
 | Silenciar todo / la música | M / N |
 
@@ -195,7 +196,7 @@ Cada jefe tiene una presentación animada al entrar en su sala, con ilustración
 ## 8. Interfaz
 
 - **HUD:** retrato e integridad, calor, RAM, créditos, armas y munición, mapa del nivel en curso y barra de habilidades de cinco ranuras (dash, hackeo y las tres activas, con tecla, nivel, cargas y recarga en rueda).
-- **Pausa:** el cuerpo del personaje con un implante en cada parte; se describe el que se señala. Debajo, objetos y mascotas.
+- **Pausa:** el cuerpo del personaje con un implante en cada parte; se describe el que se señala. Debajo, las transformaciones activas o empezadas (rombos que se llenan con cada pieza), objetos y mascotas. Con V, la lista de las siete transformaciones con lo que hacen, su progreso y las piezas que se llevan.
 - **Pantallas:** Título → Personajes → Partida → Resumen. Desde el título: Desbloqueos, Bestiario y Hogares.
 - Textos cortos en los menús.
 
