@@ -11,6 +11,7 @@ import { actorTexture, Tex } from '../systems/fx/textures';
 import { loadKills, type KillCounts } from '../systems/save/bestiary';
 import { bindSoundKeys } from '../ui/soundKeys';
 import { bindFullscreen, fitMenu } from '../ui/viewport';
+import { alphaBounds, fitModel, unionBounds, type ModelPlacement, type Rect } from '../ui/modelFit';
 import { label } from '../ui/widgets';
 import { markActiveScene } from './sceneHelpers';
 
@@ -42,6 +43,10 @@ export class BestiaryScene extends Phaser.Scene {
   private art = false;
   private picture!: Phaser.GameObjects.Image;
   private tab!: Phaser.GameObjects.Text;
+  /** Parte visible de los fotogramas que anda cada enemigo, calculada una vez. */
+  private visible = new Map<BestiaryEntry['kind'], Rect | null>();
+  /** Dónde quedó el modelo elegido: la sombra del suelo va bajo sus pies. */
+  private placement: ModelPlacement | null = null;
 
   constructor() {
     super(SceneKey.Bestiary);
@@ -54,6 +59,8 @@ export class BestiaryScene extends Phaser.Scene {
     this.scroll = 0;
     this.art = false;
     this.headers = [];
+    this.visible.clear();
+    this.placement = null;
   }
 
   create(): void {
@@ -80,7 +87,7 @@ export class BestiaryScene extends Phaser.Scene {
     this.title = label(this, TEXT_X, MODEL.y + 2, '', { size: 14, color: '#ffffff' });
     this.stats = label(this, TEXT_X, MODEL.y + 24, '', { size: 9, color: '#28f0ff' });
     this.stats.setLineSpacing(3);
-    this.detail = label(this, TEXT_X, MODEL.y + 66, '', { size: 10 })
+    this.detail = label(this, TEXT_X, MODEL.y + 76, '', { size: 10 })
       .setLineSpacing(3)
       .setWordWrapWidth(TEXT_WIDTH);
     this.picture = this.add
@@ -162,9 +169,14 @@ export class BestiaryScene extends Phaser.Scene {
     g.lineStyle(1, 0x3a3768).strokeRect(PANEL.x, PANEL.y, PANEL.width, PANEL.height);
     g.fillStyle(0x07061a).fillRect(MODEL.x, MODEL.y, MODEL.width, MODEL.height);
     g.lineStyle(1, 0x2a2750).strokeRect(MODEL.x, MODEL.y, MODEL.width, MODEL.height);
-    // Suelo bajo el modelo.
-    const floor = MODEL.y + MODEL.height - 26;
-    g.fillStyle(0x15123a).fillEllipse(MODEL.x + MODEL.width / 2, floor, 96, 18);
+    // Suelo bajo el modelo, centrado bajo sus pies.
+    const kind = BESTIARY[this.index]?.kind;
+    this.placement = kind === undefined ? null : this.place(kind);
+    if (this.placement) {
+      const { floorY, width } = this.placement;
+      const shadow = Math.min(MODEL.width - 16, Math.max(48, width + 16));
+      g.fillStyle(0x15123a).fillEllipse(MODEL.x + MODEL.width / 2, floorY, shadow, 14);
+    }
     // Barra de desplazamiento.
     const total = this.rowAt(BESTIARY.length - 1).y + LIST.row - LIST.y;
     if (total > LIST.height) {
@@ -207,16 +219,12 @@ export class BestiaryScene extends Phaser.Scene {
     const { kind, sector, text } = entry;
     const def = ENEMIES[kind];
     const seen = this.known(kind);
-    const sheet = ACTORS[kind];
-    // A escala entera para que no se deformen los píxeles, sin salirse de la caja.
-    const fit = Math.min(MODEL.width / sheet.width, (MODEL.height - 10) / sheet.height);
-    const scale = Math.max(1, Math.floor(fit));
-    const floor = MODEL.y + MODEL.height - 26;
+    const placement = this.placement ?? this.place(kind);
     this.model
       .setTexture(actorTexture(kind), 0)
-      .setOrigin(0.5, sheet.groundY / sheet.height)
-      .setPosition(MODEL.x + MODEL.width / 2, floor)
-      .setScale(scale)
+      .setOrigin(0, 0)
+      .setPosition(placement.x, placement.y)
+      .setScale(placement.scale)
       .setTint(seen ? 0xffffff : 0x000000)
       .setTintMode(seen ? Phaser.TintModes.MULTIPLY : Phaser.TintModes.FILL)
       .setAlpha(seen ? 1 : 0.85);
@@ -244,11 +252,52 @@ export class BestiaryScene extends Phaser.Scene {
   private animate(): void {
     const entry = BESTIARY[this.index];
     if (entry === undefined) return;
-    const sheet = ACTORS[entry.kind];
+    const frames = this.cycleFrames(entry.kind);
+    this.model.setFrame(frames[Math.floor(this.clock / FRAME_MS) % frames.length] ?? 0);
+  }
+
+  /** Fotogramas del paso de frente de un enemigo. */
+  private cycleFrames(kind: BestiaryEntry['kind']): number[] {
+    const sheet = ACTORS[kind];
     const row = Math.round(sheet.directions / 4);
     const cycle = sheet.walk.length > 1 ? sheet.walk : sheet.idle;
-    const column = cycle[Math.floor(this.clock / FRAME_MS) % cycle.length] ?? 0;
-    this.model.setFrame(row * sheet.columns + column);
+    return cycle.map((column) => row * sheet.columns + column);
+  }
+
+  /** Escala y posición del modelo para que su parte visible quede centrada en la caja. */
+  private place(kind: BestiaryEntry['kind']): ModelPlacement {
+    const sheet = ACTORS[kind];
+    const whole = { x: 0, y: 0, width: sheet.width, height: sheet.height };
+    return fitModel(this.visibleBounds(kind) ?? whole, MODEL);
+  }
+
+  private visibleBounds(kind: BestiaryEntry['kind']): Rect | null {
+    if (this.visible.has(kind)) return this.visible.get(kind) ?? null;
+    const texture = this.textures.get(actorTexture(kind));
+    const source = texture.getSourceImage();
+    let bounds: Rect | null = null;
+    const canvas = document.createElement('canvas');
+    canvas.width = source.width;
+    canvas.height = source.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (ctx && !(source instanceof WebGLTexture)) {
+      ctx.drawImage(source as CanvasImageSource, 0, 0);
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      bounds = unionBounds(
+        this.cycleFrames(kind).map((index) => {
+          const frame = texture.get(index);
+          const area = {
+            x: frame.cutX,
+            y: frame.cutY,
+            width: frame.cutWidth,
+            height: frame.cutHeight,
+          };
+          return alphaBounds(data, canvas.width, area);
+        }),
+      );
+    }
+    this.visible.set(kind, bounds);
+    return bounds;
   }
 
   // --- Entrada ---------------------------------------------------------------------------------
