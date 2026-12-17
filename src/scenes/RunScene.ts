@@ -15,7 +15,15 @@ import type { Enemy, HackTarget, Hazard, Missile, WorldEvent } from '../systems/
 import { ActorView } from '../systems/fx/ActorView';
 import { Blackout } from '../systems/fx/Blackout';
 import { VisionShadow } from '../systems/fx/VisionShadow';
-import { actorTexture, DECAL_FRAMES, heroTexture, SHOT_FRAME, Tex } from '../systems/fx/textures';
+import {
+  actorTexture,
+  DECAL_FRAMES,
+  heroTexture,
+  neonAnim,
+  SHOT_FRAME,
+  Tex,
+  WALL,
+} from '../systems/fx/textures';
 import { unlockAudio } from '../systems/fx/audio';
 import { music } from '../systems/fx/music';
 import { sfx } from '../systems/fx/sfx';
@@ -59,7 +67,9 @@ type Slash = Extract<WorldEvent, { type: 'slash' }> & { ms: number };
 
 const YELLOW = 0xffe14d;
 /** Parte de las baldosas de suelo con un detalle encima (solo decoración). */
-const DECAL_CHANCE = 0.16;
+const DECAL_CHANCE = 0.12;
+/** Parte de techos y frentes con detalle; el neón sale en la parte más baja del reparto. */
+const WALL_DETAIL = { roof: 0.22, neon: 0.08, front: 0.38 } as const;
 /** Impactos que pueden verse a la vez. */
 const IMPACT_POOL = 24;
 const ALLY = 0x5dffb0;
@@ -113,7 +123,9 @@ export class RunScene extends Phaser.Scene implements RunView {
     box: Phaser.GameObjects.Graphics;
     text: Phaser.GameObjects.Text;
   } | null = null;
-  private doorImages: Phaser.GameObjects.Image[] = [];
+  private doorImages: Phaser.GameObjects.Sprite[] = [];
+  /** Si las puertas ya se abrieron en esta sala. */
+  private doorsOpen = false;
   private pedestalImages: Phaser.GameObjects.Image[] = [];
   private cameraImage: Phaser.GameObjects.Image | null = null;
   private icons!: IconPool;
@@ -428,6 +440,7 @@ export class RunScene extends Phaser.Scene implements RunView {
     this.doorLabels = [];
     this.pedestalLabels = [];
     this.doorImages = [];
+    this.doorsOpen = false;
     this.pedestalImages = [];
     this.cameraImage = null;
     for (const { actor, glow } of this.enemyViews.values()) {
@@ -607,7 +620,13 @@ export class RunScene extends Phaser.Scene implements RunView {
           );
           // Grietas, cables, charcos y manchas sueltas para romper la cuadrícula.
           if (decor.chance(DECAL_CHANCE))
-            canvas.drawFrame(Tex.decals, decor.int(0, DECAL_FRAMES - 1), x, y, false);
+            canvas.drawFrame(
+              Tex.decals,
+              sector.tileRow * DECAL_FRAMES + decor.int(0, DECAL_FRAMES - 1),
+              x,
+              y,
+              false,
+            );
           // Sombra al pie de los muros.
           if (isWall(cx, cy - 1)) {
             context.fillStyle = 'rgba(7,6,26,0.45)';
@@ -638,8 +657,31 @@ export class RunScene extends Phaser.Scene implements RunView {
           continue;
         }
         const front = !isWall(cx, cy + 1);
-        const wall = front ? decor.pick(TILE.fronts) : TILE.roof;
-        canvas.drawFrame(Tex.tiles, row + wall, x, y, false);
+        // Techos y frentes con detalle de walls.png de vez en cuando; algunos frentes llevan un
+        // neón animado encima.
+        const walls = sector.tileRow * WALL.columns;
+        const look = decor.float(0, 1);
+        if (!front && look < WALL_DETAIL.roof)
+          canvas.drawFrame(Tex.walls, walls + decor.pick(WALL.roofs), x, y, false);
+        else if (front && look < WALL_DETAIL.neon) {
+          canvas.drawFrame(Tex.walls, walls + WALL.neonOff, x, y, false);
+          this.roomObjects.push(
+            this.add
+              .sprite(x, y, Tex.walls, walls + WALL.neonOn)
+              .setOrigin(0)
+              .setDepth(1)
+              .play({ key: neonAnim(sector.tileRow), startFrame: decor.int(0, 3) }),
+          );
+        } else if (front && look < WALL_DETAIL.front)
+          canvas.drawFrame(Tex.walls, walls + decor.pick(WALL.fronts), x, y, false);
+        else
+          canvas.drawFrame(
+            Tex.tiles,
+            row + (front ? decor.pick(TILE.fronts) : TILE.roof),
+            x,
+            y,
+            false,
+          );
         // Tubo de neón en el borde del techo que da al suelo.
         context.fillStyle = accent;
         if (front) context.fillRect(x, y + 8, CELL, 1);
@@ -680,7 +722,7 @@ export class RunScene extends Phaser.Scene implements RunView {
         align: 'center',
         color,
       }).setDepth(SHADOW_DEPTH + 1);
-      const image = this.add.image(door.x, 0, Tex.doors, 0).setOrigin(0.5, 0).setDepth(1);
+      const image = this.add.sprite(door.x, 0, Tex.doors, 0).setOrigin(0.5, 0).setDepth(1);
       this.doorImages.push(image);
       this.roomObjects.push(image);
       this.doorLabels.push(object);
@@ -1248,12 +1290,18 @@ export class RunScene extends Phaser.Scene implements RunView {
     this.icons.begin();
     this.drawPerks(g, now);
 
+    if (world.cleared !== this.doorsOpen) {
+      this.doorsOpen = world.cleared;
+      for (const image of this.doorImages) {
+        if (world.cleared) image.play(Tex.doorOpen);
+        else image.stop().setFrame(0);
+      }
+    }
     world.doors.forEach((door, i) => {
       const node = this.run.exits[door.exit] as RoomNode;
       const icon = nodeIcon(node);
       const alpha = world.cleared ? 1 : 0.35;
       const color = world.cleared ? ICON_COLORS[icon] : 0x4a4780;
-      this.doorImages[i]?.setFrame(world.cleared ? 1 : 0);
       g.fillStyle(color, alpha).fillRect(door.x - 14, 2, 28, 2);
       if (world.cleared) {
         g.fillStyle(color, 0.12 + 0.18 * pulse).fillRect(door.x - 15, CELL, 30, 14);

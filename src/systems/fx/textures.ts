@@ -17,6 +17,8 @@ export const Tex = {
   shots: 'shots',
   impact: 'impact',
   decals: 'decals',
+  walls: 'walls',
+  doorOpen: 'door_open',
   guns: 'guns',
   icons: 'icons',
   abilities: 'abilities',
@@ -95,6 +97,7 @@ export function loadSprites(scene: Phaser.Scene): void {
   // Balas, fogonazo e impacto en blanco: se tiñen con el color de cada arma.
   load.spritesheet(Tex.shots, path('shots'), { frameWidth: 16, frameHeight: 16 });
   load.spritesheet(Tex.decals, path('decals'), { frameWidth: 32, frameHeight: 32 });
+  load.spritesheet(Tex.walls, path('walls'), { frameWidth: 32, frameHeight: 32 });
 }
 
 /** Fotograma de shots.png de cada forma de bala; el orbe es el de los enemigos. */
@@ -105,8 +108,17 @@ export const SHOT_FRAME: Record<ShotShape | 'enemy', number> = {
   energy: 3,
   enemy: 4,
 };
-/** Detalles de suelo de decals.png: grieta, cables, charco, mancha, basura y quemadura. */
+/** Detalles de suelo de decals.png: seis por sector, una fila por sector (la de tileRow). */
 export const DECAL_FRAMES = 6;
+/** walls.png: una fila por sector (la de tileRow) con techos, frentes y el neón encendido y apagado. */
+export const WALL = {
+  columns: 9,
+  roofs: [1, 2, 3],
+  fronts: [4, 5, 6],
+  neonOn: 7,
+  neonOff: 8,
+} as const;
+export const neonAnim = (row: number): string => `neon_${row}`;
 
 /** Brillos y animaciones globales, una sola vez por partida del navegador. */
 export function createTextures(scene: Phaser.Scene): void {
@@ -127,6 +139,26 @@ export function createTextures(scene: Phaser.Scene): void {
     frameRate: 40,
     hideOnComplete: true,
   });
+  scene.anims.create({
+    key: Tex.doorOpen,
+    frames: scene.anims.generateFrameNumbers(Tex.doors, { start: 0, end: 4 }),
+    frameRate: 18,
+  });
+  // Neón que falla de vez en cuando: encendido casi siempre, con dos caídas cortas.
+  for (let row = 0; row < 3; row++) {
+    const on = row * WALL.columns + WALL.neonOn;
+    const off = row * WALL.columns + WALL.neonOff;
+    scene.anims.create({
+      key: neonAnim(row),
+      frames: [
+        { key: Tex.walls, frame: on, duration: 2600 + row * 700 },
+        { key: Tex.walls, frame: off, duration: 70 },
+        { key: Tex.walls, frame: on, duration: 90 },
+        { key: Tex.walls, frame: off, duration: 140 },
+      ],
+      repeat: -1,
+    });
+  }
   scene.anims.create({
     key: Tex.impact,
     frames: scene.anims.generateFrameNumbers(Tex.shots, { start: 8, end: 11 }),

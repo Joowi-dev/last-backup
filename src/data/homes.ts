@@ -41,7 +41,21 @@ export interface Home {
   spawn: { x: number; y: number };
   npc: HomeNpc;
   props: readonly HomeProp[];
+  /** Vida de fondo: humo, neones que fallan y brillos que laten, sobre objetos por su id. */
+  ambient?: HomeAmbient;
 }
+
+export interface HomeAmbient {
+  smoke?: readonly string[];
+  flicker?: readonly string[];
+  glow?: readonly { prop: string; color: number }[];
+}
+
+/** Patrón fijo del fallo de un neón: casi siempre encendido, con caídas cortas. */
+export const FLICKER = [
+  1, 1, 1, 1, 1, 1, 0.7, 1, 0.78, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.85, 1, 1, 1, 1,
+] as const;
+export const FLICKER_MS = 110;
 
 type Area = readonly [number, number, number, number];
 
@@ -69,6 +83,7 @@ const SPAWN = { x: 18, y: 15 } as const;
 export const HOMES = [
   {
     hero: 'ronin',
+    ambient: { smoke: ['pot'], glow: [{ prop: 'altar', color: 0xffb35a }] },
     title: 'El dojo del Distrito Viejo',
     place: 'Distrito Viejo · dojo cerrado sobre un bar de fideos',
     blurb: 'Un dojo sin alumnos, un altar encendido y una lista que no olvida.',
@@ -137,7 +152,7 @@ export const HOMES = [
         [13, 3, 3, 2],
         0xe0ac70,
       ),
-      prop('bonsai', 'Bonsái', undefined, [1, 9, 1, 2]),
+      prop('bonsai', 'Bonsái', undefined, [34, 13, 1, 2]),
       prop('screen', 'Biombo', undefined, [8, 3, 1, 4]),
       prop(
         'futon',
@@ -182,7 +197,7 @@ export const HOMES = [
         'pot',
         'Olla de fideos',
         'El caldo que le gustaba a su jefe. Lo prepara cada tarde, sin pensar, y después se lo come él solo.',
-        [3, 10, 2, 2],
+        [2, 10, 2, 2],
         0xffe14d,
       ),
       prop(
@@ -197,6 +212,7 @@ export const HOMES = [
   },
   {
     hero: 'nomad',
+    ambient: { smoke: ['fire'], flicker: ['billboard'], glow: [{ prop: 'fire', color: 0xff8a2a }] },
     title: 'La Carretera 9',
     place: 'Desierto de chatarra · autopista rota a las afueras',
     blurb: 'Una moto, una camioneta y un campamento en el arcén de una autopista muerta.',
@@ -306,6 +322,7 @@ export const HOMES = [
   },
   {
     hero: 'specter',
+    ambient: { flicker: ['rack', 'rackC'], glow: [{ prop: 'plant', color: 0x7ae83a }] },
     title: 'Apartamento 11-B',
     place: 'Bloque barato · planta 31 · un solo ventanal',
     blurb: 'Un salón hundido, una cama en la alcoba y cables que no piensa recoger.',
@@ -435,6 +452,7 @@ export const HOMES = [
   },
   {
     hero: 'chrome',
+    ambient: { flicker: ['terminal'], glow: [{ prop: 'podB', color: 0x3df4ff }] },
     title: 'Mantenimiento B-4',
     place: 'Sótano de la torre de Halcyon · almacén de androides',
     blurb: 'Cabinas de carga, una cinta de piezas y un mostrador que ya nadie visita.',
@@ -538,13 +556,14 @@ export const HOMES = [
   },
   {
     hero: 'punk',
+    ambient: { smoke: ['barrel'], flicker: ['neon'], glow: [{ prop: 'barrel', color: 0xff7a2a }] },
     title: 'La chatarrería de Marlowe',
     place: 'Solar de desguace · bajo la grúa del puerto',
     blurb: 'Torres de chatarra, un autobús para dormir y la grúa de la que salió su brazo.',
     spawn: SPAWN,
     npc: {
-      x: 20,
-      y: 10,
+      x: 12,
+      y: 11,
       lines: [
         'Ya ves, vivo en la azotea. Se supone que es más barato. Era más barato antes de la multa.',
         'Tocábamos aquí. Vino medio barrio. Un vecino llamó a Halcyon, y Halcyon apareció con un abogado.',
@@ -558,7 +577,7 @@ export const HOMES = [
       prop('wallB', 'Muro de chatarra', undefined, [9, 3, 8, 1]),
       prop('wallC', 'Muro de chatarra', undefined, [17, 3, 8, 1]),
       prop('ampsB', 'Altavoces', undefined, [20, 4, 5, 3]),
-      prop('sofa', 'Sofá de desguace', undefined, [10, 11, 4, 2]),
+      prop('sofa', 'Sofá de desguace', undefined, [4, 10, 4, 2]),
       prop(
         'poster',
         'Cartel',
@@ -584,7 +603,7 @@ export const HOMES = [
         'fridge',
         'Nevera',
         'Bebidas energéticas y una carpeta con las multas pendientes, por orden de cuantía. Se las sabe de memoria; las de las bebidas, no.',
-        [24, 8, 2, 3],
+        [1, 8, 2, 3],
         0x7ae83a,
       ),
       prop(
@@ -598,7 +617,7 @@ export const HOMES = [
         'bed',
         'El autobús',
         'Un autobús escolar sin ruedas con un colchón dentro. Duerme con el brazo apoyado en la ventanilla para que no se le quede dormido.',
-        [1, 9, 7, 3],
+        [1, 13, 7, 3],
         0x7a1626,
       ),
       prop(
@@ -612,21 +631,21 @@ export const HOMES = [
         'tank',
         'Depósito de agua',
         'Un bidón enorme que calienta al sol. Es la única ducha de la chatarrería. Tiene una pegatina medio arrancada: «propiedad de Halcyon Utilities».',
-        [1, 13, 3, 3],
+        [23, 13, 3, 3],
         0x38a6a0,
       ),
       prop(
         'guitar',
         'Guitarra',
         'Con cuerdas de cable de acero, porque las normales se le rompían con el brazo. Solo la toca los domingos y con el amplificador desenchufado.',
-        [14, 9, 1, 2],
+        [3, 9, 1, 2],
         0xffe14d,
       ),
       prop(
         'barrel',
         'Bidón con fuego',
         'Aquí se junta el grupo cuando vuelve alguno. Tocan sin amplis, muy bajito. Es la primera vez en su vida que escucha las letras.',
-        [17, 9, 2, 2],
+        [8, 9, 2, 2],
         0xff7a2a,
       ),
       prop(
@@ -641,13 +660,14 @@ export const HOMES = [
         'mailbox',
         'Buzón',
         'Cuarenta y una multas, todas abiertas. Las guarda por si algún día hace falta enseñarlas a alguien.',
-        [12, 14, 1, 2],
+        [9, 14, 1, 2],
         0xffe14d,
       ),
     ],
   },
   {
     hero: 'oni',
+    ambient: { flicker: ['tv'], glow: [{ prop: 'candle', color: 0xffc46a }] },
     title: 'La morgue de la clínica',
     place: 'Clínica clausurada · sótano · sin dirección',
     blurb: 'Cámaras frigoríficas, una mesa de autopsias y, al otro lado de la cortina, un sillón.',

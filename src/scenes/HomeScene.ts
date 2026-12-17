@@ -7,7 +7,15 @@ import { questLine } from '../systems/run/quests';
 import { acceptQuest, loadMeta } from '../systems/save/meta';
 import { GAME_WIDTH, SceneKey } from '../core/constants';
 import { HEROES, heroById, type HeroId } from '../data/heroes';
-import { HOME_TILE, homeOf, inspectable, type HomeProp } from '../data/homes';
+import {
+  FLICKER,
+  FLICKER_MS,
+  HOME_TILE,
+  homeOf,
+  inspectable,
+  type Home,
+  type HomeProp,
+} from '../data/homes';
 import { ACTORS, directionRow } from '../data/sprites';
 import { unlockAudio } from '../systems/fx/audio';
 import { music } from '../systems/fx/music';
@@ -114,6 +122,8 @@ export class HomeScene extends Phaser.Scene {
     super(SceneKey.Home);
   }
 
+  private propImages = new Map<string, Phaser.GameObjects.Image>();
+
   init(data: Partial<HomeSceneData>): void {
     this.heroId = HEROES.some(({ id }) => id === data.hero) ? (data.hero ?? 'ronin') : 'ronin';
     const own = loadHero();
@@ -136,7 +146,68 @@ export class HomeScene extends Phaser.Scene {
     this.load.atlas(key, `assets/sprites/${key}.png`, `assets/sprites/${key}.json`);
   }
 
+  /** Humo, neones que fallan y brillos que laten sobre algunos objetos del hogar. */
+  private addAmbient(home: Home): void {
+    const { ambient } = home;
+    if (ambient === undefined) return;
+    const top = (id: string): { x: number; y: number; depth: number } | null => {
+      const image = this.propImages.get(id);
+      if (image === undefined) return null;
+      return { x: image.x, y: image.y - image.height, depth: image.depth + 0.5 };
+    };
+    for (const id of ambient.smoke ?? []) {
+      const at = top(id);
+      if (at === null) continue;
+      this.add
+        .particles(at.x, at.y + 4, Tex.glow, {
+          frequency: 260,
+          lifespan: 1900,
+          speedY: { min: -22, max: -12 },
+          speedX: { min: -4, max: 4 },
+          scale: { start: 0.12, end: 0.42 },
+          alpha: { start: 0.28, end: 0 },
+          tint: 0x9a96b0,
+        })
+        .setDepth(at.depth + 1);
+    }
+    (ambient.glow ?? []).forEach(({ prop, color }, i) => {
+      const at = top(prop);
+      if (at === null) return;
+      const glow = this.add
+        .image(at.x, at.y + 6, Tex.glow)
+        .setTint(color)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setScale(0.9)
+        .setAlpha(0.3)
+        .setDepth(at.depth);
+      this.tweens.add({
+        targets: glow,
+        alpha: 0.55,
+        duration: 900 + i * 170,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.InOut',
+      });
+    });
+    const flickering = (ambient.flicker ?? [])
+      .map((id) => this.propImages.get(id))
+      .filter((image) => image !== undefined);
+    if (flickering.length === 0) return;
+    let tick = 0;
+    this.time.addEvent({
+      delay: FLICKER_MS,
+      loop: true,
+      callback: () => {
+        tick++;
+        flickering.forEach((image, i) => {
+          image.setAlpha(FLICKER[(tick + i * 7) % FLICKER.length] ?? 1);
+        });
+      },
+    });
+  }
+
   create(): void {
+    this.propImages = new Map();
     const home = homeOf(this.heroId);
     const owner = heroById(this.heroId);
     this.rects = colliders(home);
@@ -161,7 +232,9 @@ export class HomeScene extends Phaser.Scene {
         .setOrigin(0.5, 1);
       image.setDepth(p.flat === true ? 1 : ROOM.y + r.y + r.h);
       this.heights[p.id] = image.height;
+      this.propImages.set(p.id, image);
     }
+    this.addAmbient(home);
 
     const sheet = ACTORS.player;
     const feet = sheet.groundY / sheet.height;
