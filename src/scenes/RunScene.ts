@@ -1194,6 +1194,10 @@ export class RunScene extends Phaser.Scene implements RunView {
       const recoil = def.fixed === true && enemy.state === 'fire' && enemy.t % 90 < 45;
       // Aturdido: se queda congelado en la postura que tenía.
       const time = enemy.stunMs > 0 ? 0 : delta;
+      if (enemy.hurtMs > 0 && enemy.stunMs <= 0) actor.flinch();
+      actor.setWindup(
+        enemy.state === 'windup' ? Math.min(1, enemy.t / ENEMIES[enemy.kind].telegraphMs) : null,
+      );
       actor.sync(enemy.x, enemy.y, enemy.angle, time, crouched || recoil);
       const thermal = !enemy.visible && this.run.stats.thermalVision > 0;
       const spawning = enemy.spawnMs > 0;

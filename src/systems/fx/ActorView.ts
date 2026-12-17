@@ -7,6 +7,13 @@ import { Tex } from './textures';
 const IDLE_FRAME_MS = 420;
 const SPIN_FRAME_MS = 45;
 const FALL_FRAME_MS = 75;
+/** Cuánto dura la reacción a un golpe: primero echado atrás del todo, luego recuperándose. */
+const FLINCH_MS = 180;
+const FLINCH_PEAK_MS = 80;
+/** Píxeles que retrocede, en el momento del golpe, quien no tiene fotogramas para encajarlo. */
+const FLINCH_PUSH = 2.5;
+/** Tiempo que se ve la descarga del golpe cuerpo a cuerpo. */
+const STRIKE_SHOW_MS = 200;
 /** Por debajo de esta velocidad (px/s) se considera quieto. */
 const MOVING = 12;
 const CORPSE_DEPTH = 5;
@@ -25,6 +32,11 @@ export class ActorView {
   private fallMs = 0;
   private speed = 0;
   private placed = false;
+  private flinchMs = 0;
+  /** Aviso del golpe en curso (0 a 1), o null si no está cogiendo impulso. */
+  private windup: number | null = null;
+  /** Tiempo que le queda mostrando la descarga del golpe. */
+  private strikeMs = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -70,6 +82,18 @@ export class ActorView {
     this.forms.set(...args);
   }
 
+  /** Acaba de recibir un golpe: se echa atrás un instante (si su hoja lo tiene). */
+  flinch(): void {
+    if (this.flinchMs < FLINCH_MS - FLINCH_PEAK_MS) this.flinchMs = FLINCH_MS;
+  }
+
+  /** Progreso del aviso de un golpe (0 a 1) o null; al terminar el aviso descarga el golpe. */
+  setWindup(progress: number | null): void {
+    if (progress === null && this.windup !== null && this.windup > 0.9)
+      this.strikeMs = STRIKE_SHOW_MS;
+    this.windup = progress;
+  }
+
   /** Coloca la figura en la posición de la simulación y avanza su animación. */
   sync(x: number, y: number, angle: number, delta: number, special: boolean): void {
     const { sheet } = this;
@@ -86,11 +110,19 @@ export class ActorView {
     }
     this.placed = true;
     this.clock += delta;
+    this.flinchMs = Math.max(0, this.flinchMs - delta);
+    this.strikeMs = Math.max(0, this.strikeMs - delta);
     this.row = directionRow(angle, sheet.directions);
     this.show(this.column(special));
 
     const depth = this.flying ? 12 : 8 + groundY / 1000;
-    this.body.setPosition(x, groundY).setDepth(depth);
+    // Sin fotogramas de golpe (drones, perros, torretas…): se encoge y retrocede un instante.
+    const squash = sheet.hurt.length === 0 ? this.flinchMs / FLINCH_MS : 0;
+    const back = squash * FLINCH_PUSH;
+    this.body
+      .setPosition(x - Math.cos(angle) * back, groundY - Math.sin(angle) * back * 0.5)
+      .setScale(1 + squash * 0.12, 1 - squash * 0.14)
+      .setDepth(depth);
     this.shadow.setPosition(x, groundY);
     this.forms.place(x, groundY, this.row, depth);
     if (this.gun !== null && sheet.gun !== null) {
@@ -107,6 +139,17 @@ export class ActorView {
   private column(special: boolean): number {
     const { sheet } = this;
     if (special && sheet.special !== null) return sheet.special;
+    const { hurt, strike } = sheet;
+    if (this.flinchMs > 0 && hurt.length > 0) {
+      const peak = this.flinchMs > FLINCH_MS - FLINCH_PEAK_MS;
+      return (peak ? hurt[hurt.length - 1] : hurt[0]) ?? 0;
+    }
+    if (strike.length === 4) {
+      // Impulso en las dos primeras columnas, descarga en las dos últimas.
+      if (this.windup !== null) return (this.windup < 0.5 ? strike[0] : strike[1]) ?? 0;
+      if (this.strikeMs > 0)
+        return (this.strikeMs > STRIKE_SHOW_MS / 2 ? strike[2] : strike[3]) ?? 0;
+    }
     const cycle = (list: readonly number[], at: number): number => {
       const i = Math.floor(at * list.length) % list.length;
       return list[(i + list.length) % list.length] ?? 0;
